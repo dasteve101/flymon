@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flymon</title>
+<meta name="description" content="Fly a jet, dodge everything, and catch all 55 creatures.">
+<meta name="theme-color" content="#16123a">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l3 11 12 8v3l-12-3-1 7 4 3v1l-6-1-6 1v-1l4-3-1-7-12 3v-3l12-8z' fill='%23ff3b26'/></svg>">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+
+<div id="hud" hidden>
+  <div class="hud-left">
+    <div class="coins" id="hudCoins"><i class="coin"></i><b></b></div>
+    <div id="shields" class="shields"></div>
+    <div id="rider" class="rider" hidden></div>
+  </div>
+  <div class="hud-mid">
+    <div class="hud-level" id="hudLevel"></div>
+    <div class="track"><div id="track"></div></div>
+  </div>
+  <div class="hud-right">
+    <div id="hudCaught" class="hud-caught"></div>
+    <button class="small" id="pauseBtn">Pause</button>
+  </div>
+  <div id="timers" class="timers"></div>
+  <div id="stick" class="stick" data-x="0" data-y="0" aria-hidden="true">
+    <i class="up two"></i><i class="up"></i><i class="down"></i><i class="down two"></i><i class="left two"></i><i class="left"></i><i class="right"></i><i class="right two"></i>
+    <div id="knob"></div>
+  </div>
+  <div class="touch">
+    <button id="hoverTouch" hidden>Hover</button>
+    <button id="throwTouch">Throw</button>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<main id="home" class="screen">
+  <header>
+    <h1>Flymon</h1>
+    <div class="coins"><i class="coin"></i><b data-coins></b></div>
+  </header>
+  <div class="home-low">
+    <div class="keys" id="keys">
+      <p class="phone">Pull the circle to steer. Pull it all the way to go double. Tap Throw to throw the ball.</p>
+      <span><kbd>W</kbd> up</span><span><kbd>S</kbd> down</span><span><kbd>A</kbd> left</span><span><kbd>D</kbd> right</span><span><kbd class="wide">Space</kbd> throw the ball</span>
+      <p>Creatures change to your jet's colour when they are exactly the right distance away. That's when you throw!</p>
+    </div>
+    <div id="levels" class="levels" role="group" aria-label="Choose a level"></div>
+    <nav>
+      <button class="big" data-go="hangar">Hangar</button>
+      <button class="big fly" id="flyBtn">Fly</button>
+      <button class="big" data-go="shop">Creature Store</button>
+    </nav>
+    <div class="fine"><button id="friendsBtn"></button><button id="muteBtn"></button><button id="resetBtn">Restart the whole game</button></div>
+  </div>
+</main>
+
+<section id="hangar" class="screen page" hidden>
+  <header><button class="back" data-go="home">Back</button><h2>Hangar</h2><div class="coins"><i class="coin"></i><b data-coins></b></div></header>
+  <div id="jets" class="jets"></div>
+</section>
+
+<section id="shop" class="screen page" hidden>
+  <header><button class="back" data-go="home">Back</button><h2>Creature Store</h2><div class="coins"><i class="coin"></i><b data-coins></b></div></header>
+  <div class="shop"><div id="grid" class="grid"></div><aside id="detail"></aside></div>
+</section>
+
+<section id="panel" class="screen panel" hidden><div id="panelBox" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></div></section>
+<noscript>This game needs JavaScript turned on.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
