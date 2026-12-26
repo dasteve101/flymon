@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.min.js';
 import { texture, waterNormals, leaves } from './textures.js';
 import { Kit, lightBothSides, SHAPE, BOULDERS, COLUMNS, bent, bumps, hash } from './kit.js';
 import { sideCreek } from './level.js';
+import { RADIUS, RAMP, TOP, DEEP, middle } from './tunnel.js';
 
 export const VIEW = 280;
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -122,6 +123,37 @@ export function watchSpeed(ms) {
   seen++;
   slow = Math.max(0, slow + (ms > 27 ? 1 : -1.5));
   if (seen > 40 && slow > 50 && quality > 0) { setQuality(quality - 1); slow = 0; seen = 0; }
+}
+
+// ---- Holes in the creek bed where tunnels go in and come out ----
+const caveFog = new THREE.Color('#1d1030');
+const mouths = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }; // distance, direction, x, 1 if used
+export function setMouths(tunnels) {
+  const all = tunnels.flatMap((t) => [[t.from, 1, t.x], ...(t.wall ? [] : [[t.to, -1, middle(t, t.to).x]])]);
+  mouths.value.forEach((v, i) => (all[i] ? v.set(...all[i], 1) : v.set(0, 0, 0, 0)));
+}
+const WHERE = ['#include <project_vertex>', '#include <project_vertex>\n spot = (modelMatrix * vec4(transformed, 1.)).xyz;'];
+function cutHoles(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.mouths = mouths;
+    sh.vertexShader = 'varying vec3 spot;\n' + sh.vertexShader.replace(...WHERE);
+    sh.fragmentShader = 'varying vec3 spot; uniform vec4 mouths[8];\n' + sh.fragmentShader.replace('void main() {', `void main() {
+      if (spot.y < -1.) for (int i = 0; i < 8; i++) {
+        vec4 h = mouths[i]; float s = (-spot.z - h.x) * h.y;
+        if (h.w > .5 && s > 0. && s < ${RAMP.toFixed(1)}) {
+          float y = mix(${TOP.toFixed(1)}, ${DEEP.toFixed(1)}, smoothstep(0., ${RAMP.toFixed(1)}, s));
+          if (length(vec2(spot.x - h.z, spot.y - y)) < ${(RADIUS + 0.15).toFixed(2)}) discard;
+        }
+      }`);
+  };
+  return m;
+}
+export function onlyUnderground(m) { // the part of a tunnel that would stick up out of the creek bed is left out
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 spot;\n' + sh.vertexShader.replace(...WHERE);
+    sh.fragmentShader = 'varying vec3 spot;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (spot.y > -9.1) discard;');
+  };
+  return m;
 }
 
 // ---- The shape of the land ----
@@ -286,7 +318,7 @@ export function setWorld(level, newCourse) {
   if (!sameLand) { for (const m of prefabs) m.traverse((o) => o.geometry?.dispose()); }
   theme = { ...level };
   const g = ground[theme.prop];
-  theme.landMat = new THREE.MeshStandardMaterial({ map: g.map, normalMap: g.normalMap, vertexColors: true, roughness: 0.95 });
+  theme.landMat = cutHoles(new THREE.MeshStandardMaterial({ map: g.map, normalMap: g.normalMap, vertexColors: true, roughness: 0.95 }));
   const r = texture('rock');
   theme.stoneMat = new THREE.MeshStandardMaterial({ map: r.map, normalMap: r.normalMap, roughness: 0.9, color: { jungle: '#7f866d', desert: '#b5683f', island: '#93979a' }[theme.prop] });
   if (!sameLand) prefabs = makePrefabs(theme.prop);
@@ -343,6 +375,7 @@ export function moveWorld(d, time, focus) {
   const nm = calmWater.material.normalMap; nm.offset.set(time * 0.01, (-(z - 180) / 760 * 60 + time * 0.03) % 1);
   sky.position.copy(camera.position); sky.visible = !below; sky.material.uniforms.t.value = time;
   scene.fog.color.copy(below ? deepFog : fog); scene.fog.near = below ? 3 : 60; scene.fog.far = below ? 85 : VIEW - 10;
+  if (focus.cave > 0) { scene.fog.color.lerp(caveFog, focus.cave); scene.fog.near += (14 - scene.fog.near) * focus.cave; scene.fog.far += (125 - scene.fog.far) * focus.cave; }
   renderer.setClearColor(scene.fog.color);
   const cx = Math.round(focus.x / 4) * 4, cz = Math.round((z - 40) / 4) * 4;
   sun.target.position.set(cx, 4, cz); sun.position.copy(sun.target.position).addScaledVector(sun.userData.dir, 120);

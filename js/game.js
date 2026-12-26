@@ -6,7 +6,8 @@ import { buildLevel, birdOffset, catchRange, sideCreek, SIDE_HALF, BOUNDS } from
 import { save, store, team } from './save.js';
 import { mix, mixed, powerOf } from './powers.js';
 import { play, engineSound } from './sound.js';
-import { initWorld, setWorld, moveWorld, render, watchSpeed, VIEW } from './world.js';
+import { initWorld, setWorld, moveWorld, render, watchSpeed, setMouths, VIEW } from './world.js';
+import { middle, fillTunnel, tunnelWay, wallAt, ROOM, RAMP, TOP, DIG_SECONDS, KEEP } from './tunnel.js';
 import * as M from './models.js';
 import { shirtPrint } from './shirt.js';
 
@@ -22,12 +23,12 @@ export const game = {
 
 let scene, camera;
 let course, theme, root, jetModel, twinModel, jet, partnerModel, rival, portal, coinMesh, orbTemplate, shadow, bubbles, tintMat;
-let friends = [], flock = [], person = null;
+let friends = [], flock = [], person = null, tunnels = [];
 let bits;
 let live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
 let next = {};
 let p, time = 0, shake = 0;
-const tmp = new THREE.Object3D(), color = new THREE.Color();
+const look = new THREE.Vector3(), tmp = new THREE.Object3D(), color = new THREE.Color();
 
 export function initGame(canvas) {
   ({ scene, camera } = initWorld(canvas));
@@ -75,7 +76,7 @@ function clearRun() {
   for (const b of live.boxes) drop(b.model);
   live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
   next = { boxes: 0, creatures: 0, birds: 0, powers: 0, coins: 0 };
-  rival = null; person = null; partnerModel = null; portal = null; friends = []; flock = [];
+  rival = null; person = null; partnerModel = null; portal = null; friends = []; flock = []; tunnels = []; setMouths([]);
 }
 
 function setup(index, below = false) {
@@ -95,7 +96,7 @@ function setup(index, below = false) {
   const mods = mix(picked.jets, pairs);
   p = {
     mods, pairs, jetCrashCoins: mods.crashCoins, left: { smash: 0, birds: 0, block: 0, rescue: 0 }, luck: 0, grow: 0, bonus: 0,
-    below, x: 0, y: below ? -4 : 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
+    below, tun: null, digs: mods.buttons.includes('tunnel') ? 1 : 0, digTime: 0, push: 0, warn: 0, cave: 0, x: 0, y: below ? -4 : 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
     shields: 0, chances: mods.chances, doubles: mods.buttons.includes('double') ? DOUBLES : 0, twin: false,
     roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
     riding: false, hp: 0, team: save.julius ? team() : [], rider: null, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
@@ -125,7 +126,7 @@ function drawFriends(dt) {
   while (p.trail.length > 2 && p.trail[1][0] < p.d - 14) p.trail.shift();
   friends.forEach((f, i) => {
     const d = p.d - f.back, spot = p.trail.find((t) => t[0] >= d - 4) || [0, p.x, p.y];
-    const mid = p.lane ? sideCreek(p.lane, d) : 0, room = p.lane ? 7 : 14.5;
+    const mid = p.tun ? middle(p.tun, d).x : p.lane ? sideCreek(p.lane, d) : 0, room = p.tun ? 4 : p.lane ? 7 : 14.5;
     const side = i === 2 && p.x - mid > 3 ? -f.side : f.side; // the third friend picks the side with more room
     const k = 1 - Math.exp(-dt * 7), old = f.x;
     f.x += (clamp(spot[1] + side * (p.lane ? 0.8 : 1), mid - room, mid + room) - f.x) * k;
@@ -138,6 +139,97 @@ function drawFriends(dt) {
   });
 }
 
+// ---- Tunnels ----
+// Tunnels dug on earlier flights are still there, with more rocks in them every time.
+function openTunnels(index) {
+  for (const t of save.tunnels[index] || []) { t.age++; addTunnel({ ...t }); }
+  store();
+  setMouths(tunnels);
+}
+function addTunnel(t) {
+  t.rocks = fillTunnel(t, course.speed);
+  t.model = M.makeTunnel(t);
+  root.add(t.model);
+  if (!t.wall) { clearMouth(t.from, t.from + RAMP, t.x); clearMouth(t.to - RAMP, t.to, middle(t, t.to).x); }
+  for (let d = t.from + RAMP, i = 0; d < t.to - (t.wall ? 12 : RAMP); d += 3.4, i++) if (i % 10 < 7) course.coins.push({ d, ...tunnelWay(t, t.rocks, d), t });
+  course.coins.sort((a, b) => a.d - b.d);
+  tunnels.push(t);
+}
+// Nothing stands in the way in or out.
+function clearMouth(a, b, x) {
+  const inWay = (o) => o.d > a - 6 && o.d < b && Math.abs(o.x - x) < o.hx + 6 && o.y - o.hy < -5 && o.hx < 12;
+  course.boxes = [...course.boxes.slice(0, next.boxes), ...course.boxes.slice(next.boxes).filter((o) => !inWay(o))];
+  for (const o of live.boxes) if (!o.broken && inWay(o)) { o.broken = true; root.remove(o.model); drop(o.model); }
+}
+function dig() {
+  const end = wallAt(course);
+  if (p.tun) { if (p.d > p.tun.from + RAMP) goUp(); return; }
+  if (p.digs <= 0) { toast('One tunnel each level', 'dull'); play('no'); return; }
+  if (p.lane) { toast('Dig in the big creek', 'dull'); play('no'); return; }
+  if (p.d + 170 > end) { toast('Too close to the portal', 'dull'); play('no'); return; }
+  p.digs--; p.digTime = DIG_SECONDS;
+  const t = { from: p.d + 14, to: end, x: clamp(p.x, -4, 4), age: 0, wall: true };
+  for (const o of tunnels) if (o.to > t.from - 10) { o.gone = true; o.model.visible = false; } // older ones wait until we know how long this one is
+  clearMouth(t.from, t.from + RAMP, t.x);
+  addTunnel(t);
+  setMouths(tunnels.filter((o) => !o.gone));
+  enter(t);
+  burst(t.x, -8, t.from, '#b04dff', 50, 14, 0.6); burst(t.x, -8, t.from, '#6b5140', 40, 12, 0.7);
+  play('smash'); toast('Digging a tunnel!', 'good');
+}
+function enter(t) {
+  const m = middle(t, p.d);
+  Object.assign(p, { tun: t, push: 0, turbo: 0, tunAt: p.d, tunOff: Math.max(0, Math.hypot(p.x - m.x, p.y - m.y) - ROOM) });
+}
+// Ends the tunnel being dug with a way up, just ahead of the jet.
+function goUp() {
+  const t = p.tun;
+  if (!t?.wall) return;
+  t.wall = false; t.to = p.d + 50;
+  t.rocks = t.rocks.filter((r) => { const keep = r.d < p.d + 6; if (!keep && r.model) { root.remove(r.model); drop(r.model); } return keep; });
+  for (const c of course.coins) if (c.t === t && c.d > p.d + 8) c.taken = true;
+  root.remove(t.model); drop(t.model);
+  t.model = M.makeTunnel(t); root.add(t.model);
+  clearMouth(t.to - RAMP, t.to, middle(t, t.to).x);
+  keepTunnel(t);
+  toast('Going up!', 'good'); play('power');
+}
+function keepTunnel(t) { // remembers it for your next flights
+  const { from, to, x, age } = t, apart = (o) => o.to < from - 10 || o.from > to + 10;
+  for (const o of tunnels) if (o.gone && apart(o)) { o.gone = false; o.model.visible = true; }
+  save.tunnels[course.index] = [...(save.tunnels[course.index] || []).filter(apart), { from, to, x, age }].slice(-KEEP);
+  store();
+  setMouths(tunnels.filter((o) => !o.gone));
+}
+function flyTunnel(dt, before) {
+  const t = p.tun, m = middle(t, p.d), old = middle(t, before);
+  p.x += p.vx * dt + m.x - old.x; p.y += p.vy * dt + m.y - old.y;
+  // slide in from wherever you were, then stay inside the walls
+  const room = ROOM + p.tunOff * (1 - clamp((p.d - p.tunAt) / 26, 0, 1)), dx = p.x - m.x, dy = p.y - m.y, r = Math.hypot(dx, dy);
+  if (r > room) { p.x = m.x + dx / r * room; p.y = m.y + dy / r * room; }
+  if (t.wall) {
+    p.digTime = Math.max(0, p.digTime - dt);
+    // push up against the roof to come out
+    p.push = input.y > 0 && dy > ROOM * 0.55 && p.d > t.from + RAMP ? p.push + dt : 0;
+    const left = (t.to - p.d) / Math.max(1, course.speed);
+    p.warn -= dt;
+    if (left < 7 && p.warn <= 0) { p.warn = 1.2; toast('Portal soon! Go up!', 'bad'); play('no'); }
+    else if (left >= 7 && p.digTime < 4 && p.warn <= 0) { p.warn = 5; toast('Going up soon!', 'dull'); }
+    if (p.push > 0.45 || p.digTime <= 0) goUp();
+    else if (p.d > t.to - 3) { p.safe = 0; p.turbo = 0; crash(); if (game.mode !== 'fly') return; goUp(); }
+  }
+  for (const b of t.rocks) {
+    if (b.d < p.d + 90 && b.d > p.d - 14 && !b.model) { b.model = M.makeCaveRock(b); b.in = 0; root.add(b.model); }
+    if (b.model && b.d < p.d - 14) { root.remove(b.model); drop(b.model); b.model = null; b.broken = true; }
+    if (b.model) b.in = Math.min(1, b.in + (b.d < p.d + 75 ? dt * 1.4 : 0));
+  }
+  if (p.d >= t.to) { p.tun = null; p.safe = Math.max(p.safe, 2.4); burst(p.x, p.y, p.d, '#b04dff', 24, 9); }
+}
+function findTunnel(before) {
+  const t = tunnels.find((o) => !o.gone && before < o.from && p.d >= o.from && p.y < 0 && Math.abs(p.x - o.x) < 5.2);
+  if (t) { enter(t); toast('You found a tunnel!', 'good'); play('power'); }
+}
+
 // The special buttons: roll for the Wooden Jet, double for the Fire Jet. (Hovering is held down instead.)
 export function usePower(kind = p.mods.buttons.find((b) => b !== 'hover')) {
   if (game.mode !== 'fly' || p.riding || !p.mods.buttons.includes(kind)) return;
@@ -145,6 +237,7 @@ export function usePower(kind = p.mods.buttons.find((b) => b !== 'hover')) {
     p.roll = 0.75; p.rollWait = 0.9; p.zip = Math.sign(input.x); p.rollDir = (p.zip || Math.sign(p.vx)) > 0 ? -1 : 1;
     play('throw');
   }
+  if (kind === 'tunnel') dig();
   if (kind === 'double') {
     if (p.twin) toast('You already have two jets', 'dull');
     else if (p.doubles <= 0) { toast('No doubles left', 'dull'); play('no'); }
@@ -152,8 +245,7 @@ export function usePower(kind = p.mods.buttons.find((b) => b !== 'hover')) {
   }
 }
 
-// With the Julius code, all your creatures swim along under the water as a flock, in the order you will ride them.
-// They can only save you down there.
+// With the magic code, all your creatures go where you go: in the air, under the water and into tunnels.
 const under = () => p.y < 0;
 function makeFlock() {
   if (p.team.length) shirtPrint(); // get the rider's shirt ready before it is needed
@@ -162,7 +254,7 @@ function makeFlock() {
     // only the first few get shadows and reflections, so a big flock still runs smoothly
     if (i > 5) model.traverse((o) => { o.castShadow = false; o.layers.set(1); });
     root.add(model);
-    return { id, model, x: p.x + (i % 2 ? 5 : -5), y: -3, seed: i * 1.7 };
+    return { id, model, x: p.x + (i % 2 ? 5 : -5), y: p.y + 1, seed: i * 1.7 };
   });
 }
 function drawFlock(dt) {
@@ -170,8 +262,15 @@ function drawFlock(dt) {
   const mid = p.lane ? sideCreek(p.lane, p.d) : 0, room = p.lane ? 9 : 17;
   flock.forEach((f, i) => { // two groups, one on each side, so you can always see ahead
     const side = i % 2 ? 1 : -1, k = i >> 1, col = k % wide, row = Math.floor(k / wide);
-    const top = Math.min(-1.3, under() ? p.y + 1.1 : -1.8);
-    const x = clamp(p.x + side * (3.3 + col * gap), mid - room, mid + room), y = Math.max(-8.2, top - row * gap * 0.75 - (col % 2) * 0.35);
+    let x = clamp(p.x + side * (3.3 + col * gap), mid - room, mid + room), y;
+    if (p.tun) { // a tunnel only has room for a few
+      const m = middle(p.tun, p.d + 2.6);
+      f.model.visible = i < 4;
+      x = clamp(p.x + side * 2.8, m.x - 3.6, m.x + 3.6); y = clamp(p.y + (i < 2 ? 1.6 : -1.4), m.y - 3, m.y + 3);
+    } else {
+      f.model.visible = true;
+      y = under() ? Math.max(-8.2, Math.min(-1.3, p.y + 1.1) - row * gap * 0.75 - (col % 2) * 0.35) : Math.max(1.6, p.y + 1.1) + row * gap * 0.85 + (col % 2) * 0.35;
+    }
     const ease = 1 - Math.exp(-dt * (6 - Math.min(3, k * 0.25))), old = f.x;
     f.x += (x - f.x) * ease;
     f.y += (y + Math.sin(time * 2.6 + f.seed) * 0.22 - f.y) * ease;
@@ -181,8 +280,8 @@ function drawFlock(dt) {
     M.flap(f.model, time + f.seed, 9);
   });
 }
-const attacker = () => (p.riding ? p.rider : under() ? p.team[0] ?? null : null);
-const jetZaps = () => attacker() === null && p.mods.hunter > 0; // or the jet does it, with a zapping power // the creature that fights the enemy plane
+const attacker = () => (p.tun ? null : p.riding ? p.rider : p.team[0] ?? null);
+const jetZaps = () => !p.tun && attacker() === null && p.mods.hunter > 0; // or the jet does it, with a zapping power // the creature that fights the enemy plane
 
 export function showMenu(index) {
   setup(index);
@@ -202,6 +301,7 @@ export function startLevel(index, below = false) {
   setup(index, below);
   save.level = index; store();
   course.shortcuts.forEach((s) => root.add(makeSigns(s)));
+  openTunnels(index);
   friends = makeFriends();
   flock = makeFlock();
   portal = makePortal();
@@ -263,7 +363,7 @@ function throwRange() { // how close and how far a throw works
 }
 function nearestCreature() {
   let best = null, dist = Infinity;
-  if (p.lane) return null; // creatures stay on the main creek
+  if (p.lane || p.tun) return null; // creatures stay on the main creek
   for (const c of live.creatures) {
     if (c.taken || c.d < p.d) continue;
     const k = Math.hypot(c.d - p.d, c.x - p.x, c.y - p.y);
@@ -366,9 +466,8 @@ function takeHit() {
     toast('Rescued!', 'good');
     return true;
   }
-  // Under the water every creature is one more life. They only crash, and they are all back for the next flight.
-  if (p.team.length && (under() || p.left.rescue > 0)) {
-    if (!under()) p.left.rescue--;
+  // Every creature is one more life. They only crash, and they are all back for the next flight.
+  if (p.team.length) {
     const id = p.team.shift(), lvl = save.owned[id];
     if (partnerModel) root.remove(partnerModel);
     partnerModel = flock.shift().model; // the next one swoops in to carry you
@@ -392,11 +491,12 @@ function takeHit() {
   save.coins += change;
   const percent = Math.min(99, Math.floor(p.d / course.length * 100)), best = furthest(percent);
   store();
+  if (p.tun?.wall && p.d > p.tun.from + RAMP) { p.tun.to = p.d + 50; keepTunnel(p.tun); }
   game.mode = 'out';
   jetModel.visible = false;
   if (partnerModel) partnerModel.visible = false;
   engineSound(0);
-  setTimeout(() => { if (game.mode === 'out') game.on.over?.({ change, waiting: p.team.length, coins: p.coins, caught: p.caught, index: course.index, percent, best }); }, 900);
+  setTimeout(() => { if (game.mode === 'out') game.on.over?.({ change, coins: p.coins, caught: p.caught, index: course.index, percent, best }); }, 900);
   return true;
 }
 
@@ -496,23 +596,25 @@ function fly(dt) {
   const zip = p.roll > 0 ? p.zip * 24 * (p.roll / 0.75) : 0; // the Wooden Jet's roll shoots it sideways
   const oldY = p.y;
   // Take a shortcut by being on its side of the creek when it opens.
-  if (!p.lane) {
+  if (p.tun) ; else if (!p.lane) {
     const s = L.shortcuts.find((q) => before < q.from + q.ramp * 0.3 && p.d >= q.from + q.ramp * 0.3);
     if (s && p.x * s.side > 6) { p.lane = s; toast('You found the path!', 'good'); play('power'); }
   } else if (p.d >= p.lane.to) p.lane = null;
-  if (p.lane) {
+  if (p.tun) { flyTunnel(dt, before); if (game.mode !== 'fly') return; }
+  else if (p.lane) {
     const c = sideCreek(p.lane, p.d);
     p.x = clamp(p.x + (p.vx + zip) * dt + c - sideCreek(p.lane, before), c - SIDE_HALF, c + SIDE_HALF);
   } else p.x = clamp(p.x + (p.vx + zip) * dt, -BOUNDS.x, BOUNDS.x);
-  p.y = clamp(p.y + p.vy * dt, floor, p.below ? -1.4 : BOUNDS.yMax);
+  if (!p.tun && p.y > BOUNDS.dive - 1) p.y = clamp(p.y + p.vy * dt, floor, p.below ? -1.4 : BOUNDS.yMax);
+  if (!p.tun && !p.lane) findTunnel(before);
   if ((oldY > 0) !== (p.y > 0)) burst(p.x, 0.2, p.d, '#ffffff', 24, 11, 0.3);
   if (!p.lane && Math.abs(p.x) >= BOUNDS.x) p.vx = 0;
 
   // obstacles
   spawn('boxes', VIEW, (b) => M.makeBox(b, theme));
-  for (const b of live.boxes) {
+  for (const b of p.tun ? p.tun.rocks : live.boxes) {
     if (b.kind === 'slider') b.x = b.baseX + Math.sin(time * b.rate + b.phase) * b.amp;
-    if (b.broken || b.d + b.hd + 1.4 < before || b.d - b.hd - 1.6 > p.d) continue;
+    if (b.broken || (b.kind === 'cave' && !b.model) || b.d + b.hd + 1.4 < before || b.d - b.hd - 1.6 > p.d) continue;
     const soft = b.kind === 'rock' ? 0.8 : b.kind === 'pillar' ? 0.94 : 1;
     if (Math.abs(b.x - p.x) < b.hx * soft + 1.15 * small && Math.abs(b.y - p.y) < b.hy * soft + 0.45 * small) {
       if (p.turbo > 0 || saved('smash', 'Smash power!')) smash(b);
@@ -525,9 +627,11 @@ function fly(dt) {
   spawn('creatures', 170, (c) => { const m = M.makeCreature(CREATURES[c.id], 0); m.rotation.y = Math.PI; return m; });
   for (const c of live.creatures) {
     if (c.taken) c.d += p.speed * dt; else c.d += drift * 0.45 * dt;
-    const at = (p.below ? L.deep : L.path)(c.d);
-    c.x = clamp(at.x + c.ox * 0.6 + Math.sin(time * 1.3 + c.phase), -12, 12);
-    c.y = clamp(at.y + c.oy * 0.5 + Math.sin(time * 2 + c.phase) * 0.5, ...(p.below ? [-6.8, -1.6] : [2.2, 15]));
+    // in the air when you are in the air, in the water when you are under the water
+    const wet = under() ? 1 : 0; c.wet = (c.wet ?? wet) + (wet - (c.wet ?? wet)) * Math.min(1, dt * 1.6);
+    const air = L.path(c.d), sea = L.deep(c.d), sway = c.oy * 0.5 + Math.sin(time * 2 + c.phase) * 0.5;
+    c.x = clamp(air.x + (sea.x - air.x) * c.wet + c.ox * 0.6 + Math.sin(time * 1.3 + c.phase), -12, 12);
+    c.y = clamp(air.y + sway, 2.2, 15) * (1 - c.wet) + clamp(sea.y + sway, -6.8, -1.6) * c.wet;
   }
   const aim = nearestCreature(), [near, far] = throwRange();
   p.inRange = !!aim && aim.dist >= near && aim.dist <= far;
@@ -562,7 +666,7 @@ function fly(dt) {
   for (let i = next.coins; i < L.coins.length; i++) {
     const c = L.coins[i];
     if (c.d > p.d + 75) break;
-    if (c.taken) continue;
+    if (c.taken || (c.t || null) !== (p.tun && p.d > p.tun.from + 20 ? p.tun : null)) continue;
     if (c.d > p.d - 2 && (p.magnet > 0 ? Math.abs(c.x - p.x) < 24 : m.pull && Math.hypot(c.d - p.d, c.x - p.x, c.y - p.y) < m.pull)) {
       const k = 1 - Math.exp(-dt * 6);
       c.x += (p.x - c.x) * k; c.y += (p.y - c.y) * k; c.d += (p.d + 1 - c.d) * k * 0.5;
@@ -706,6 +810,7 @@ export function draw(dt) {
 
   // live things
   for (const b of live.boxes) { b.model.position.set(b.x, b.y, -b.d); if (b.kind === 'rock') b.model.rotation.y += b.spin * dt * 0.6; }
+  for (const t of tunnels) for (const b of t.rocks) if (b.model && !b.broken) b.model.position.set(b.x + b.out[0] * (1 - b.in) * 8, b.y + b.out[1] * (1 - b.in) * 8, -b.d);
   for (const c of live.creatures) {
     c.model.position.set(c.x, c.y, -c.d);
     c.model.visible = c.taken || c.d > p.d - 1.5; // don't block the view once you've passed it
@@ -728,7 +833,7 @@ export function draw(dt) {
   if (!menu) for (let i = next.coins; i < course.coins.length && n < 480; i++) {
     const c = course.coins[i];
     if (c.d > p.d + 200) break;
-    if (c.taken) continue;
+    if (c.taken || c.t?.gone) continue;
     tmp.position.set(c.x, c.y, -c.d); tmp.rotation.set(0, time * 3 + c.d * 0.08, 0); tmp.scale.setScalar(1); tmp.updateMatrix();
     coinMesh.setMatrixAt(n++, tmp.matrix);
   }
@@ -761,13 +866,21 @@ export function draw(dt) {
     const camX = mid0 + (p.x - mid0) * 0.82;
     p.camX = (p.camX ?? camX) + (camX - (p.camX ?? camX)) * (1 - Math.exp(-dt * 12));
     camera.position.set(p.camX + (Math.random() - 0.5) * wob, p.y * 0.86 + 3.1 - Math.min(1, Math.max(0, (1.2 - p.y) / 2.4)) * 1.9 + (Math.random() - 0.5) * wob, z + p.back);
-    camera.lookAt(p.camX + (p.x - p.camX) * 0.4, p.y * 0.9 + 0.7, z - 16);
+    look.set(p.camX + (p.x - p.camX) * 0.4, p.y * 0.9 + 0.7, z - 16);
+    if (p.tun) p.caveIn = p.tun;
+    p.cave = clamp(p.cave + (p.tun && p.d > p.tun.from - 6 ? dt * 1.6 : -dt * 1.6), 0, 1);
+    if (p.cave > 0) { // follow the bends of the tunnel, so the camera never goes through the wall
+      const t = p.caveIn, here = middle(t, p.d), back2 = middle(t, p.d - p.back), on = middle(t, p.d + 14), k = p.cave * p.cave * (3 - 2 * p.cave);
+      camera.position.lerp(tmp.position.set(back2.x + (p.x - here.x) * 0.6, back2.y + 1.7 + (p.y - here.y) * 0.5, camera.position.z), k);
+      look.lerp(tmp.position.set(on.x + (p.x - here.x) * 0.5, on.y + (p.y - here.y) * 0.5, z - 14), k);
+    }
+    camera.lookAt(look);
   }
-  moveWorld(p.d, time, { x: menu ? 0 : p.camX });
+  moveWorld(p.d, time, { x: menu ? 0 : p.camX, cave: menu ? 0 : p.cave });
   render();
 }
 
 // What the screen needs to show.
 export function status() {
-  return { p, jet, course, riderPower: p.riding ? powerOf(CREATURES[p.rider], save.owned[p.rider]) : null, levelCreatures: CREATURES.filter((c) => c.level === course.index), mode: game.mode, rival };
+  return { p, jet, course, tunnels, riderPower: p.riding ? powerOf(CREATURES[p.rider], save.owned[p.rider]) : null, levelCreatures: CREATURES.filter((c) => c.level === course.index), mode: game.mode, rival };
 }

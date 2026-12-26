@@ -7,6 +7,7 @@ import { save, store, resetSave, buyCreature, buyJet, jetValue, sellJet, sellCre
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { powerOf, mixed } from './powers.js';
+import { DIG_SECONDS, tunnelWay } from './tunnel.js';
 import { initGame, game, input, update, draw, status, startLevel, showMenu, refreshMenu, throwBall, usePower } from './game.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +45,7 @@ function drawHome() {
     title: i >= save.unlocked ? 'Reach the portal in the level before this one' : '',
     onclick: () => { play('click'); save.level = i; store(); drawHome(); },
   })));
+  drawSwitches();
   $('friendsBtn').textContent = save.friends ? `Friends: ${save.friends}` : 'Fly with friends';
   $('muteBtn').textContent = save.muted ? 'Sound is off' : 'Sound is on';
   $('resetBtn').textContent = 'Restart the whole game';
@@ -62,29 +64,40 @@ function fly(index) {
   panel(`Level ${index + 1}`, ['Press Space to start'], [['Start', choose, ''], ['Home', goHome]]);
 }
 
+// ---- The switches at the top: magic code on or off, and above water or underwater ----
+function switches(water, changed) {
+  const group = (name, options, now, set) => el('div', { className: 'switch', role: 'group', ariaLabel: name },
+    ...options.map(([text, v]) => el('button', { textContent: text, pressed: now === v, onclick: () => { play('click'); set(v); store(); changed(); } })));
+  return [el('span', { textContent: 'Magic code' }), group('Magic code', [['On', true], ['Off', false]], save.julius, (v) => { save.julius = v; }),
+    ...(water ? [group('Where you start', [['Above water', false], ['Underwater', true]], save.under, (v) => { save.under = v; })] : [])];
+}
+const drawSwitches = () => $('switches').replaceChildren(...switches(true, drawSwitches));
+
 // ---- Before you fly: underwater or above water? ----
 let waiting = null; // the level that is about to start
 function choose() {
   waiting.asked = true;
   const say = el('input', { id: 'say', placeholder: 'Type it here', autocomplete: 'off', maxLength: 30, ariaLabel: 'Type underwater or above water' });
   const note = el('p', { className: 'code', role: 'status' });
-  const tell = (off) => {
-    note.hidden = !save.julius && !off;
-    note.textContent = !save.julius ? 'The Julius code is off.' : Object.keys(save.owned).length ? 'The Julius code is on! All your creatures are under the water.' : 'The Julius code is on! Buy creatures in the Creature Store and they will be under the water.';
+  const top = el('div', { className: 'switches' });
+  const tell = () => {
+    top.replaceChildren(...switches(false, tell));
+    note.hidden = !save.julius;
+    note.textContent = Object.keys(save.owned).length ? 'The magic code is on! All your creatures fly with you.' : 'The magic code is on! Buy creatures in the Creature Store and they will fly with you.';
   };
   say.autocapitalize = 'off'; say.spellcheck = false;
   say.oninput = () => {
     const word = say.value.toLowerCase().replace(/[^a-z]/g, '');
-    if (word.endsWith('julius')) { save.julius = !save.julius; store(); say.value = ''; play(save.julius ? 'evolve' : 'click'); tell(true); }
+    if (word.endsWith('julius')) { save.julius = true; store(); say.value = ''; play('evolve'); tell(); }
     else if (word === 'underwater') begin(true);
     else if (word === 'abovewater') begin(false);
   };
   say.onkeydown = (e) => {
     if (e.key !== 'Enter') return;
     const word = say.value.toLowerCase().trim();
-    if (word.startsWith('under')) begin(true); else if (word.startsWith('above')) begin(false); else say.value = '';
+    if (word.startsWith('under')) begin(true); else if (word.startsWith('above')) begin(false); else if (!word) begin(save.under); else say.value = '';
   };
-  panel('Underwater or above water?', [say, note], [['Underwater', () => begin(true), 'blue'], ['Above water', () => begin(false), '']]);
+  panel('Underwater or above water?', [top, say, note], [['Above water', () => begin(false), save.under ? '' : 'chosen'], ['Underwater', () => begin(true), save.under ? 'blue chosen' : 'blue']]);
   tell();
   if (!document.body.classList.contains('touching')) say.focus({ preventScroll: true }); // no pop-up keyboard on phones
 }
@@ -149,7 +162,7 @@ function drawDetail() {
   const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, form = owned ? formOf(lvl) : 0;
   const kids = [el('img', { src: creaturePic(c, form), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
   if (!owned) {
-    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}${save.julius ? 'Every creature you own is one more life when you crash under the water.' : 'Add it to your jet on the Combine screen to use its power.'}` }), el('p', { className: 'power-line secret', textContent: 'Its power is a surprise. Buy it to find out!' }));
+    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}${save.julius ? 'Every creature you own is one more life when you crash.' : 'Add it to your jet on the Combine screen to use its power.'}` }), el('p', { className: 'power-line secret', textContent: 'Its power is a surprise. Buy it to find out!' }));
     kids.push(el('button', {
       className: 'act gold', disabled: save.coins < c.price, textContent: `Buy for ${nf.format(c.price)} coins`,
       onclick: () => { save.coins -= c.price; buyCreature(c.id); store(); play('catch'); drawShop(); showCoins(); meet(c); },
@@ -235,7 +248,7 @@ const report = (r) => [
   `You got ${nf.format(r.coins)} coin${r.coins === 1 ? '' : 's'}${r.index < WILD_FROM ? '' : ` and caught ${r.caught} creature${r.caught === 1 ? '' : 's'}`}.`,
   ...(r.bonus ? [`Your powers gave you ${r.bonus} of those coins at the portal.`] : []),
 ];
-game.on.over = (r) => panel('Crashed!', [...report(r), ...(r.change > 0 ? [`Your wood shield gave you ${r.change} coins.`] : []), ...(r.waiting ? ['Your creatures were under the water. Dive down there and they can save you!'] : [])],
+game.on.over = (r) => panel('Crashed!', [...report(r), ...(r.change > 0 ? [`Your wood shield gave you ${r.change} coins.`] : [])],
   [['Try again', () => fly(r.index), ''], ['Home', goHome]]);
 game.on.won = (r) => {
   if (r.last) panel('You beat the game!', report(r), [['Fly it again', () => fly(r.index), ''], ['Home', goHome]]);
@@ -274,7 +287,7 @@ game.on.toast = toast;
 // Which special buttons you have, and their keys. Double moves to F when Roll needs Q.
 function powerKeys() {
   const have = status().p.mods.buttons;
-  return ['roll', 'double', 'hover'].filter((k) => have.includes(k)).map((k) => [k, k === 'hover' ? 'E' : k === 'double' && have.includes('roll') ? 'F' : 'Q']);
+  return ['roll', 'double', 'hover', 'tunnel'].filter((k) => have.includes(k)).map((k) => [k, k === 'tunnel' ? 'T' : k === 'hover' ? 'E' : k === 'double' && have.includes('roll') ? 'F' : 'Q']);
 }
 const shown = {};
 function put(key, value, fn) { if (shown[key] !== value) { shown[key] = value; fn(value); } }
@@ -285,22 +298,22 @@ function drawHud() {
   put('shields', p.shields, (v) => $('shields').replaceChildren(...Array.from({ length: v }, () => el('i'))));
   put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? `Riding: ${v} chances` : 'Riding: 1 chance'; });
   put('riderPower', riderPower?.name || '', (v) => { $('riderPower').hidden = !v; $('riderPower').textContent = v; });
-  const n = p.team.length, wet = p.y < 0;
-  put('team', `${n}${wet}`, () => { $('team').hidden = n === 0; $('team').classList.toggle('away', !wet); $('team').textContent = `${n} creature${n === 1 ? '' : 's'} ${wet ? 'with you' : 'under water'}`; });
+  put('team', p.team.length, (n) => { $('team').hidden = n === 0; $('team').textContent = `${n} creature${n === 1 ? '' : 's'} with you`; });
   put('lives', !p.riding && p.mods.chances > 1 ? p.chances : -1, (v) => { $('lives').hidden = v < 0; $('lives').textContent = v > 1 ? `${v} chances` : 'Last chance!'; });
   const keys = powerKeys();
-  put('power', `${keys}${p.doubles}${p.twin}${p.rollWait > 0}`, () => {
+  put('power', `${keys}${p.doubles}${p.twin}${p.rollWait > 0}${p.digs}${!!p.tun?.wall}`, () => {
     keys.forEach(([kind, key], i) => {
       const b = $('powers').children[i];
       b.dataset.kind = kind; b.hidden = false;
-      b.replaceChildren(el('span', { textContent: { hover: 'Hover', roll: 'Roll', double: `Double (${p.doubles})` }[kind] }), el('kbd', { textContent: key }));
-      b.disabled = kind === 'double' ? p.twin || p.doubles === 0 : kind === 'roll' && p.rollWait > 0;
+      b.replaceChildren(el('span', { textContent: { hover: 'Hover', roll: 'Roll', double: `Double (${p.doubles})`, tunnel: p.tun?.wall ? 'Go up' : 'Tunnel' }[kind] }), el('kbd', { textContent: key }));
+      b.disabled = kind === 'double' ? p.twin || p.doubles === 0 : kind === 'tunnel' ? !p.digs && !p.tun?.wall : kind === 'roll' && p.rollWait > 0;
     });
     [...$('powers').children].slice(keys.length).forEach((b) => { b.hidden = true; });
   });
   put('track', Math.round(p.d / course.length * 200) / 2, (v) => { $('track').style.width = `${Math.min(100, v)}%`; });
   put('caught', `${course.index}:${save.caught.length}`, () => { $('hudCaught').hidden = $('throwTouch').hidden = course.index < WILD_FROM; $('hudCaught').textContent = `Caught ${levelCreatures.filter((c) => save.caught.includes(c.id)).length} of ${levelCreatures.length}`; });
   const bars = ['turbo', 'magnet', 'star'].filter((k) => p[k] > 0.01).map((k) => [k, POWERS[k].name, p[k] / POWERS[k].seconds, POWERS[k].color, Math.ceil(p[k])]);
+  if (p.tun?.wall) bars.push(['tunnel', 'Tunnel', p.digTime / DIG_SECONDS, '#b04dff', Math.ceil(p.digTime)]);
   if (p.mods.buttons.includes('hover')) bars.push(['hover', 'Hover', p.fuel, '#b5ecff', '']);
   put('bars', bars.map((b) => b[0]).join(), () => $('timers').replaceChildren(...bars.map((b) => { const d = el('div', {}, el('span'), el('i')); d.style.setProperty('--c', b[3]); return d; })));
   bars.forEach((b, i) => {
@@ -398,4 +411,4 @@ function renderLoop(now) {
   }
   requestAnimationFrame(renderLoop);
 }
-window.flymon = { game, input, status, update, draw, save, store, startLevel, throwBall, usePower, lanePoint, getQuality }; // handy for testing in the console
+window.flymon = { game, input, status, update, draw, save, store, startLevel, throwBall, usePower, lanePoint, getQuality, tunnelWay }; // handy for testing in the console

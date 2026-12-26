@@ -1,8 +1,9 @@
 // Every jet, creature, obstacle and pick-up is built here from shapes. Things face away from the camera (-z).
 import * as THREE from '../vendor/three.min.js';
 import { Kit, SHAPE as S, BOULDERS, COLUMNS, assemble, material, lathe, wing, bent, plate } from './kit.js';
-import { glowDot } from './textures.js';
-import { palmTop } from './world.js';
+import { glowDot, texture } from './textures.js';
+import { RADIUS, RAMP, middle } from './tunnel.js';
+import { palmTop, onlyUnderground } from './world.js';
 
 const PI = Math.PI, both = [-1, 1];
 const glowMats = new Map();
@@ -609,3 +610,54 @@ export function makeLabel(text, colour) {
   return s;
 }
 export { material };
+
+// ---- Tunnels ----
+let caveMat;
+const GEMS = ['#b04dff', '#5fe0ff', '#ff6ad5', '#8dff6a'];
+export function makeTunnel(t) {
+  const g = new THREE.Group(), SIDES = 18, pos = [], uv = [], col = [], idx = [], c = new THREE.Color(), end = t.to;
+  if (!caveMat) { const r = texture('rock'); caveMat = onlyUnderground(new THREE.MeshStandardMaterial({ map: r.map, normalMap: r.normalMap, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, emissive: '#4a2a6a', emissiveIntensity: 0.6 })); }
+  const bump = (a, d) => 1 + Math.sin(a * 3 + d * 0.31) * 0.035 + Math.sin(a * 5 - d * 0.17) * 0.03;
+  let rows = 0;
+  for (let d = t.from; ; d = Math.min(end, d + 3)) {
+    const at = middle(t, d);
+    for (let i = 0; i <= SIDES; i++) {
+      const a = i / SIDES * PI * 2, r = RADIUS * bump(i % SIDES / SIDES * PI * 2, d);
+      pos.push(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r, -d); uv.push(i / SIDES * 6, d / 7);
+      c.set('#8b7396').multiplyScalar(0.62 + Math.sin(i * 1.7 + d * 0.23) * 0.13); col.push(c.r, c.g, c.b);
+    }
+    if (rows++) for (let i = 0; i < SIDES; i++) { const k = (rows - 2) * (SIDES + 1) + i, n = k + SIDES + 1; idx.push(k, k + 1, n, k + 1, n + 1, n); }
+    if (d >= end) break;
+  }
+  if (t.wall) { // solid rock at the end
+    const k = pos.length / 3, at = middle(t, end), first = k - SIDES - 1;
+    pos.push(at.x, at.y, -end + 1.5); uv.push(3, end / 7); col.push(0.3, 0.2, 0.34);
+    for (let i = 0; i < SIDES; i++) idx.push(first + i, first + i + 1, k);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  const tube = new THREE.Mesh(geo, caveMat); tube.frustumCulled = false;
+  g.add(tube);
+  // glowing gems in the walls
+  const k = new Kit();
+  for (let d = t.from + RAMP, i = 0; d < end - (t.wall ? 0 : RAMP); d += 9, i++) {
+    const a = i * 2.4, at = middle(t, d), x = at.x + Math.cos(a) * (RADIUS - 0.3), y = at.y + Math.sin(a) * (RADIUS - 0.3);
+    for (let j = 0; j < 3; j++) k.add('glow', S.spike, GEMS[(i + j) % 4], [x, y, -d - j * 0.5], [0.4, 1.5 - j * 0.4, 0.4], [0, 0, a + PI / 2 + (j - 1) * 0.5], { power: 0.9 });
+  }
+  if (k.parts.glow) g.add(k.build());
+  // a magic ring round each way in and out
+  const ring = (d, x) => { const r = new THREE.Mesh(new THREE.TorusGeometry(5.2, 0.28, 10, 48), glowMat('#b04dff', 1.8)); r.position.set(x, -4.2, -d); g.add(r); };
+  ring(t.from, t.x); if (!t.wall) ring(end, middle(t, end).x);
+  g.traverse((o) => { o.castShadow = false; });
+  return g;
+}
+export function makeCaveRock(b) {
+  const k = new Kit(), id = Math.round(b.d) & 3, wide = b.hx > b.hy, long = wide ? b.hx : b.hy;
+  for (let i = -2; i <= 2; i++) {
+    const s = i / 2 * (long - 1.5), size = 2.5 - Math.abs(i) * 0.25, thick = (wide ? b.hy : b.hx) * 1.02;
+    k.add('rock', BOULDERS[(i + 2 + id) & 3], i % 2 ? '#8a749b' : '#75638a', [wide ? s : 0, wide ? 0 : s, (i % 2) * 0.3], wide ? [size * 0.75, thick, 1.5] : [thick, size * 0.75, 1.5], [0, i, 0]);
+    k.add('glow', S.spike, GEMS[(i + 2 + id) % 4], [(wide ? s : -b.out[0] * thick * 0.7), (wide ? -b.out[1] * thick * 0.7 : s), 1], [0.35, 1.3, 0.35], [0, 0, wide ? (b.out[1] > 0 ? PI : 0) : b.out[0] * PI / 2], { power: 0.9 });
+  }
+  return k.build();
+}

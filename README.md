@@ -10,7 +10,7 @@ A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everythin
 |---|---|---|
 | Steer | W A S D or arrow keys | Pull the circle. Pull it to the edge to go double |
 | Throw the ball | Space | Throw button |
-| Special power | Roll: Q. Double: Q, or F if you also have Roll. Hover: hold E | The button above Throw |
+| Special power | Roll: Q. Double: Q, or F if you also have Roll. Hover: hold E. Tunnel: T | The button above Throw |
 | Pause | P or Esc | Pause button |
 
 Wild creatures only fly in levels 4, 5 and 6. You can't crash into them, only catch them. A creature turns the colour of your jet when it is exactly the right distance away. Throw then.
@@ -29,12 +29,12 @@ You fly one jet at a time. Choose it in the hangar before you take off. You can 
 | Wooden | 1,000 | Zip roll that shoots you sideways, and 5 coins when you crash out |
 | Fire | 3,000 | Makes a second jet, 5 times |
 | Ice | 20,000 | Stays still in the air |
-| Magic | 30,000 | Coins fly to it |
+| Magic | 30,000 | Coins fly to it, and it digs tunnels |
 | Dragon | 50,000 | Every other jet's power, and a triple shield |
 
 Before each flight, press Space and choose underwater or above water. Underwater means you stay down there the whole way. Above water means you start in the air, and you can dive whenever you like.
 
-Creatures come from the Creature Store. Combine them with your jet to use their powers. There is also a secret code, typed after you press Space. With it, all your creatures swim along under the water, and each one is an extra life down there. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
+Creatures come from the Creature Store. Combine them with your jet to use their powers. There is also a magic code, which you turn on or off at the top of the home screen. With it, all your creatures fly along with you, in the air and under the water, and each one is an extra life. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
 
 Creatures have four forms. They evolve at levels 25, 50 and 75. You can sell a creature in the store and get back what you paid, plus every coin you spent on its levels.
 
@@ -46,6 +46,12 @@ Click Combine to add the powers of your other jets and your creatures to the jet
 
 The world is a small model and the jets are toys. The fastest you can fly without turbo is 1 metre a second at that size.
 
+## Tunnels
+
+The Magic Jet and the Dragon Jet can dig one tunnel in each flight. Press T to go under the creek for up to 30 seconds. Hold W against the roof, or press T again, to come up. You have to come up before the portal, and the game warns you.
+
+Tunnels stay there for your next flights, up to three in each level. Any jet can fly into one from under the water. More rocks fall in every flight.
+
 ## Changing the game
 
 There is nothing to build. Edit a file, push it, and the website updates.
@@ -54,6 +60,7 @@ There is nothing to build. Edit a file, push it, and the website updates.
 - `js/powers.js`: what every creature's power does
 - `js/data.js`: jets, prices, level speeds and colours, power-ups
 - `js/level.js`: obstacles, coins, paths and how the birds move
+- `js/tunnel.js`: the shape of the tunnels and the rocks in them
 - `js/models.js`: what the jets, creatures and obstacles look like
 - `js/world.js`: the land, water, sky and light
 

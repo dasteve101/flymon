@@ -1,7 +1,7 @@
 // Jets, levels and power-ups. Prices, speeds and colours can be tuned here.
 
 // steer is [sideways speed, up and down speed, how quickly it answers].
-// button is the special power: roll, hover or double.
+// button is the special power: roll, hover, double or tunnel.
 // all: this jet has the powers of every jet.
 // was: an older price, so people who paid it get the rest of their coins back.
 export const JETS = [
@@ -17,8 +17,8 @@ export const JETS = [
     power: 'Click Double to make a second jet. If one crashes, the other keeps going. Works 5 times.' },
   { id: 'ice', name: 'Ice Jet', price: 20000, color: '#b5ecff', steer: [15.6, 13, 12], button: 'hover',
     power: 'Hold E to stay still in the air, frozen like ice.' },
-  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], magnet: true,
-    power: 'Coins always fly to it.' },
+  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], magnet: true, button: 'tunnel',
+    power: 'Coins always fly to it. Press T to dig a tunnel under the creek, once every level. Stay down for up to 30 seconds, then go up before the portal!' },
   { id: 'dragon', name: 'Dragon Jet', price: 50000, color: '#ff2a2a', steer: [18.9, 16.2, 17], shields: 3, all: true,
     power: 'All the jets in one! It has every other jet\'s power, and starts with a triple shield.' },
 ];
