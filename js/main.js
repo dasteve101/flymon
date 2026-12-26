@@ -3,7 +3,7 @@ import { JETS, LEVELS, POWERS, LEVEL_BONUS, WILD_FROM } from './data.js';
 import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
-import { save, store, resetSave, buyCreature, sellJet } from './save.js';
+import { save, store, resetSave, buyCreature, sellJet, sellCreature, creatureValue } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { powerOf, mixed } from './powers.js';
@@ -139,6 +139,10 @@ function drawDetail() {
     kids.push(el('button', {
       className: 'act quiet', disabled: save.partner === c.id, textContent: save.partner === c.id ? 'You ride this one first' : 'Ride this one first',
       onclick: () => { save.partner = c.id; store(); play('click'); drawShop(); },
+    }));
+    kids.push(el('button', {
+      className: 'act sell', textContent: `Sell for ${nf.format(creatureValue(c.id))}`,
+      onclick: () => { if (sellCreature(c.id)) { play('coin'); drawShop(); showCoins(); } },
     }));
   }
   kids.push(el('div', { className: 'forms' }, ...c.names.map((name, i) => el('figure', { className: owned && i === form ? 'now' : '' },

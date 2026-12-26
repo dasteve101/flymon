@@ -34,7 +34,7 @@ You fly one jet at a time. Choose it in the hangar before you take off. You can 
 
 Creatures come from the Creature Store, and each one you own is an extra life. They all fly along with you. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
 
-Creatures have four forms. They evolve at levels 25, 50 and 75.
+Creatures have four forms. They evolve at levels 25, 50 and 75. You can sell a creature in the store and get back what you paid, plus every coin you spent on its levels.
 
 ## Powers and combining
 

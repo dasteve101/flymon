@@ -1,5 +1,5 @@
 // Progress is kept in this browser only.
-import { CREATURES, wildLevel } from './creatures.js';
+import { CREATURES, FEED_COST, wildLevel } from './creatures.js';
 const KEY = 'flymon-v1';
 const fresh = () => ({ coins: 0, jets: ['night'], jet: 'night', owned: {}, caught: [], partner: null,
   mix: { jets: [], creatures: [] }, bonus: [], unlocked: 1, level: 0, finished: false, muted: false,
@@ -30,6 +30,17 @@ export function sellJet(jet) {
 export function buyCreature(id) {
   save.owned[id] = wildLevel(CREATURES[id].level);
   if (save.partner === null) save.partner = id;
+}
+// What you get for selling a creature: its price, plus every coin you fed it.
+export const creatureValue = (id) => CREATURES[id].price + Math.max(0, save.owned[id] - wildLevel(CREATURES[id].level)) * FEED_COST;
+export function sellCreature(id) {
+  if (!(id in save.owned)) return false;
+  save.coins += creatureValue(id);
+  delete save.owned[id];
+  save.mix.creatures = save.mix.creatures.filter((c) => c !== id);
+  if (save.partner === id) save.partner = team()[0] ?? null; // the next strongest goes first
+  store();
+  return true;
 }
 // Every creature you own, in the order you will ride them: your partner first, then the strongest.
 export function team() {
