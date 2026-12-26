@@ -1,6 +1,6 @@
 // The flying part: steering, obstacles, catching, power-ups and crashing.
 import * as THREE from '../vendor/three.min.js';
-import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, CATCH_COINS, RIDE_STEER, DOUBLES } from './data.js';
+import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, CATCH_COINS, WILD_FROM, RIDE_STEER, DOUBLES } from './data.js';
 import { CREATURES, formOf, creatureName, crashesFor } from './creatures.js';
 import { buildLevel, birdOffset, catchRange, sideCreek, SIDE_HALF, BOUNDS } from './level.js';
 import { save, store, team } from './save.js';
@@ -249,6 +249,7 @@ function nearestCreature() {
 
 export function throwBall() {
   if (game.mode !== 'fly' || p.ballWait > 0) return;
+  if (course.index < WILD_FROM) { toast('Wild creatures are in levels 4, 5 and 6', 'dull'); p.ballWait = 0.3; return; }
   const target = nearestCreature();
   if (!target || target.dist > 150) { toast('No creature near', 'dull'); play('no'); p.ballWait = 0.3; return; }
   const [near, far] = catchRange(course.speed);
@@ -339,7 +340,7 @@ function crash() {
     toast(`Jump! You're riding ${creatureName(CREATURES[id], lvl)}!`, 'good');
     return true;
   }
-  const change = jet.id === 'wood' ? 5 : -Math.min(1, save.coins);
+  const change = jet.id === 'wood' ? 5 : 0; // crashing never costs anything
   save.coins += change;
   const percent = Math.min(99, Math.floor(p.d / course.length * 100)), best = furthest(percent);
   store();
@@ -466,7 +467,7 @@ function fly(dt) {
     }
   }
 
-  // creatures keep flying ahead of you, but slower than you
+  // creatures keep flying ahead of you, but slower than you. You can't crash into them, only catch them
   const drift = Math.min(p.speed, L.speed);
   spawn('creatures', 170, (c) => { const m = M.makeCreature(CREATURES[c.id], 0); m.rotation.y = Math.PI; return m; });
   for (const c of live.creatures) {
@@ -553,9 +554,10 @@ function updateRival(dt) {
     const model = M.makeJet({ id: 'enemy' });
     const buddy = M.makeCreature(strong, formOf(theme.rival));
     buddy.scale.setScalar(0.8);
+    buddy.visible = course.index >= WILD_FROM;
     root.add(model, buddy);
     rival = { model, buddy, hp: 3, rel: 130, t: 0, wait: 3, x: 0, y: 9, level: theme.rival };
-    toast(`Enemy plane! Its creature is level ${theme.rival}`, 'bad');
+    toast(buddy.visible ? `Enemy plane! Its creature is level ${theme.rival}` : `Enemy plane! It is level ${theme.rival}`, 'bad');
   }
   if (rival && !rival.done) {
     const r = rival;

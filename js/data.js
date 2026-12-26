@@ -30,6 +30,7 @@ export const POWERS = {
   shield: { name: 'Shield', seconds: 0, count: 10, color: '#5ff2ff' },
 };
 export const MAX_SHIELDS = 3;
+export const WILD_FROM = 3;      // wild creatures only fly in levels 4, 5 and 6 (this counts from 0)
 export const LEVEL_BONUS = 1000; // for catching every kind of creature in a level
 export const CATCH_COINS = 10;   // for each creature you hit with the ball
 

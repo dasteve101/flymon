@@ -1,5 +1,5 @@
 // Screens, buttons and keys.
-import { JETS, LEVELS, POWERS, LEVEL_BONUS } from './data.js';
+import { JETS, LEVELS, POWERS, LEVEL_BONUS, WILD_FROM } from './data.js';
 import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
@@ -87,7 +87,7 @@ function drawShop() {
     const here = CREATURES.filter((c) => c.level === i);
     const got = here.filter((c) => save.caught.includes(c.id)).length;
     return [
-      el('h3', {}, L.name, el('small', { textContent: save.bonus.includes(i) ? `All caught! You won ${nf.format(LEVEL_BONUS)} coins` : `Caught ${got} of ${here.length}. Catch them all for ${nf.format(LEVEL_BONUS)} coins` })),
+      el('h3', {}, L.name, el('small', { textContent: i < WILD_FROM ? 'Only in the store' : save.bonus.includes(i) ? `All caught! You won ${nf.format(LEVEL_BONUS)} coins` : `Caught ${got} of ${here.length}. Catch them all for ${nf.format(LEVEL_BONUS)} coins` })),
       el('div', { className: 'tiles' }, ...here.map((c) => {
         const lvl = save.owned[c.id], owned = lvl !== undefined;
         return el('button', {
@@ -106,7 +106,7 @@ function drawDetail() {
   const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, form = owned ? formOf(lvl) : 0;
   const kids = [el('img', { src: creaturePic(c, form), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
   if (!owned) {
-    kids.push(el('p', { textContent: `From level ${c.level + 1}, ${LEVELS[c.level].name}. Every creature you own is one more life when you crash.` }));
+    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}Every creature you own is one more life when you crash.` }));
     kids.push(el('button', {
       className: 'act gold', disabled: save.coins < c.price, textContent: `Buy for ${nf.format(c.price)} coins`,
       onclick: () => { save.coins -= c.price; buyCreature(c.id); store(); play('catch'); drawShop(); showCoins(); },
@@ -151,9 +151,9 @@ const goHome = () => { game.mode = 'out'; go('home'); };
 const report = (r) => [
   el('p', { className: 'far', textContent: r.percent === 100 ? `You flew all the way through ${LEVELS[r.index].name}!` : `You got ${r.percent}% of the way through ${LEVELS[r.index].name}.` }),
   r.best ? el('p', { className: 'best', textContent: "That's your furthest yet!" }) : `Your furthest is ${save.best[r.index]}%.`,
-  `You got ${nf.format(r.coins)} coin${r.coins === 1 ? '' : 's'} and caught ${r.caught} creature${r.caught === 1 ? '' : 's'}.`,
+  `You got ${nf.format(r.coins)} coin${r.coins === 1 ? '' : 's'}${r.index < WILD_FROM ? '' : ` and caught ${r.caught} creature${r.caught === 1 ? '' : 's'}`}.`,
 ];
-game.on.over = (r) => panel('Crashed!', [...report(r), ...(r.change > 0 ? [`Your wood shield gave you ${r.change} coins.`] : r.change < 0 ? ['The crash cost you 1 coin.'] : [])],
+game.on.over = (r) => panel('Crashed!', [...report(r), ...(r.change > 0 ? [`Your wood shield gave you ${r.change} coins.`] : [])],
   [['Try again', () => fly(r.index), ''], ['Home', goHome]]);
 game.on.won = (r) => {
   if (r.last) panel('You beat the game!', report(r), [['Fly it again', () => fly(r.index), ''], ['Home', goHome]]);
@@ -207,7 +207,7 @@ function drawHud() {
     b.disabled = kind === 'double' ? p.twin || p.doubles === 0 : kind === 'roll' && p.rollWait > 0;
   });
   put('track', Math.round(p.d / course.length * 200) / 2, (v) => { $('track').style.width = `${Math.min(100, v)}%`; });
-  put('caught', `${course.index}:${save.caught.length}`, () => { $('hudCaught').textContent = `Caught ${levelCreatures.filter((c) => save.caught.includes(c.id)).length} of ${levelCreatures.length}`; });
+  put('caught', `${course.index}:${save.caught.length}`, () => { $('hudCaught').hidden = $('throwTouch').hidden = course.index < WILD_FROM; $('hudCaught').textContent = `Caught ${levelCreatures.filter((c) => save.caught.includes(c.id)).length} of ${levelCreatures.length}`; });
   const bars = ['turbo', 'magnet', 'star'].filter((k) => p[k] > 0.01).map((k) => [k, POWERS[k].name, p[k] / POWERS[k].seconds, POWERS[k].color, Math.ceil(p[k])]);
   if (jet.button === 'hover' && !p.riding) bars.push(['hover', 'Hover', p.fuel, '#b5ecff', '']);
   put('bars', bars.map((b) => b[0]).join(), () => $('timers').replaceChildren(...bars.map((b) => { const d = el('div', {}, el('span'), el('i')); d.style.setProperty('--c', b[3]); return d; })));

@@ -1,6 +1,6 @@
 # Flymon
 
-A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everything, and catch all 55 creatures.
+A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everything, and collect all 55 creatures.
 
 **Play it: https://dasteve101.github.io/flymon/**
 
@@ -13,7 +13,7 @@ A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everythin
 | Special power | Roll: Q. Double: Q or click the button. Hover: hold E | The button above Throw |
 | Pause | P or Esc | Pause button |
 
-A creature turns the colour of your jet when it is exactly the right distance away. Throw then.
+Wild creatures only fly in levels 4, 5 and 6. You can't crash into them, only catch them. A creature turns the colour of your jet when it is exactly the right distance away. Throw then.
 
 Each level has a main creek full of obstacles and two quieter paths. Follow the glowing arrows to find them. The Water Jet and the Magic Jet can also dive under the water.
 
@@ -32,7 +32,7 @@ You fly one jet at a time. Choose it in the hangar before you take off.
 | Magic | 30,000 | Goes under water, coins fly to it |
 | Dragon | 50,000 | Triple shield |
 
-Creatures come from the Creature Store, and each one you own is an extra life. They all fly along with you. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. The rider's jacket matches your jet. Catching creatures while you fly earns 10 coins each, and 1,000 for catching every kind in a level.
+Creatures come from the Creature Store, and each one you own is an extra life. They all fly along with you. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. The rider's jacket matches your jet. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
 
 Creatures have four forms. They evolve at levels 25, 50 and 75.
 

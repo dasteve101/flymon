@@ -1,6 +1,6 @@
 // Builds the layout of a level. No graphics here, so it can be tested on its own.
 // "d" is the distance flown, x is left/right, y is height (the water is at y = 0).
-import { LEVELS, POWERS } from './data.js';
+import { LEVELS, POWERS, WILD_FROM } from './data.js';
 import { CREATURES } from './creatures.js';
 
 export const SECONDS = 90;
@@ -235,7 +235,7 @@ export function buildLevel(index) {
     return { type, ...spot };
   }).sort((a, b) => a.d - b.d);
 
-  // Five of every kind of creature that lives here.
+  // Five of every kind of creature that lives here. The first levels have none in the air.
   const species = CREATURES.filter((c) => c.level === index);
   const herd = [];
   for (let k = 0; k < 5; k++) herd.push(...shuffle(species.slice()));
@@ -253,7 +253,7 @@ export function buildLevel(index) {
       x: index === 5 ? 0 : rand(-7, 7), y: index === 5 ? 9 : rand(5, 12), t: rand(0, 10),
     });
   }
-  return { index, speed, length, boxes, coins, powers, creatures, birds, path, deep, points, shortcuts };
+  return { index, speed, length, boxes, coins, powers, creatures: index < WILD_FROM ? [] : creatures, birds, path, deep, points, shortcuts };
 }
 
 // How the birds move in each level. Returns how far a bird is from its middle spot at time t.
