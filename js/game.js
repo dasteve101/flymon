@@ -20,7 +20,7 @@ export const game = {
 
 let scene, camera;
 let course, theme, root, jetModel, twinModel, jet, partnerModel, rival, portal, coinMesh, orbTemplate, shadow, bubbles, tintMat;
-let friends = [];
+let friends = [], person = null;
 let bits;
 let live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
 let next = {};
@@ -73,7 +73,7 @@ function clearRun() {
   for (const b of live.boxes) drop(b.model);
   live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
   next = { boxes: 0, creatures: 0, birds: 0, powers: 0, coins: 0 };
-  rival = null; partnerModel = null; portal = null; friends = [];
+  rival = null; person = null; partnerModel = null; portal = null; friends = [];
 }
 
 function setup(index) {
@@ -301,6 +301,9 @@ function crash() {
   if (p.team.length) {
     const id = p.team.shift(), lvl = save.owned[id];
     showCreature(id);
+    person = M.makePerson(jet.color);
+    [person.userData.seat, person.position.z] = partnerModel.userData.seat;
+    partnerModel.add(person);
     p.riding = true;
     p.hp = crashesFor(lvl);
     p.safe = 2.5;
@@ -607,7 +610,7 @@ export function draw(dt) {
     if (p.twin) { twinModel.position.set(p.x + (p.x > 0 ? -3.4 : 3.4), p.y + 0.5 + Math.sin(time * 4) * 0.15, z + 1.4); twinModel.rotation.copy(jetModel.rotation); twinModel.scale.setScalar(0.8); }
     if (partnerModel) {
       const m = partnerModel;
-      if (p.riding) { m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05); m.visible = !blink; }
+      if (p.riding) { m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05); m.visible = !blink; if (person) M.movePerson(person, time, clamp(p.vx / 14, -1, 1), clamp(p.vy / 12, -1, 1)); }
       else {
         const side = p.x > 4 ? -1 : p.x < -4 ? 1 : (p.side || 1); p.side = side;
         const k = 1 - Math.exp(-dt * 5);

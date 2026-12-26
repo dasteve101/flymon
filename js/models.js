@@ -348,17 +348,87 @@ function buildCreature(c, form) {
     } else for (const [z, l] of [[-0.05, 1.3], [0.35, 0.95]]) wk.add('ice', S.ball, shift(c2, 0, 0, 0.25), [s * l * 0.52, 0.12, z], [l, 0.03, 0.46], [0, -s * z * 0.9, s * 0.25]);
     wings.push([wk.bake(), [s * b.side * 0.8, 0.22, 0.1], s, w]);
   }
-  return { baked: k.bake(), wings, size: [1, 1.1, 1.2, 1.3][form] };
+  // where a person sits: on its back behind the head, or on top if it is all head
+  const seat = { long: [0.62, -0.25], quad: [0.5, 0.1], bird: [0.55, 0.22], shell: [0.78, 0.1], star: [0.95, 0.12], cube: [0.64, 0.3], round: [0.62, 0.32], egg: [0.76, 0.3] }[type];
+  return { baked: k.bake(), wings, seat, size: [1, 1.1, 1.2, 1.3][form] };
 }
 const creatureCache = new Map();
 export function makeCreature(c, form) {
   const key = c.id * 4 + form;
   if (!creatureCache.has(key)) creatureCache.set(key, buildCreature(c, form));
-  const { baked, wings, size } = creatureCache.get(key), root = new THREE.Group(), g = assemble(baked);
+  const { baked, wings, seat, size } = creatureCache.get(key), root = new THREE.Group(), g = assemble(baked);
   g.scale.setScalar(size);
   root.add(g);
+  root.userData.seat = seat.map((v) => v * size);
   root.userData.wings = wings.map(([w, at, s, k]) => { const m = assemble(w); m.position.fromArray(at); m.scale.setScalar(k); g.add(m); return [m, s]; });
   return root;
+}
+
+// ---- The person who rides the creatures ----
+// Sits at 0,0,0 facing forwards. The jacket matches the colour of your jet.
+const personCache = {};
+const SKIN = '#c98d66', HAIR = '#2e1c12';
+export function makePerson(jacket) {
+  const baked = (personCache[jacket] ||= (() => {
+    const cloth = { uv: [6, 6] }, dark = shift(jacket, 0, -0.1, -0.16), jeans = '#2c4468';
+    const body = new Kit(), head = new Kit();
+    // jacket: narrow waist, wide shoulders, flatter from front to back
+    const torso = new THREE.LatheGeometry([[0.001, 0], [0.15, 0.01], [0.155, 0.1], [0.14, 0.18], [0.165, 0.32], [0.185, 0.43], [0.165, 0.51], [0.1, 0.565], [0.055, 0.585]].map(([r, y]) => new THREE.Vector2(r, y)), 22);
+    body.add('skin', torso, jacket, [0, 0, 0], [1.12, 1, 0.74], [0, 0, 0], cloth);
+    body.add('skin', S.ring, dark, [0, 0.05, 0], [0.163, 0.112, 0.28], [PI / 2, 0, 0]);           // hem
+    body.add('skin', S.fatRing, dark, [0, 0.575, 0.005], [0.075, 0.07, 0.11], [PI / 2 - 0.15, 0, 0]); // collar
+    body.add('smooth', S.box, '#f3efe4', [0, 0.3, 0.123], [0.27, 0.035, 0.012], [0.08, 0, 0]);      // stripe on the back
+    body.add('chrome', S.box, '#d9dde4', [0, 0.3, -0.124], [0.012, 0.4, 0.01]);                     // zip
+    body.add('skin', S.tube, SKIN, [0, 0.61, 0], [0.105, 0.13, 0.11]);
+    for (const s of both) {
+      body.add('skin', S.ball, jacket, [s * 0.185, 0.485, 0], [0.17, 0.16, 0.16], [0, 0, 0], cloth);
+      body.add('skin', bent([[s * 0.2, 0.48, 0], [s * 0.285, 0.3, -0.05], [s * 0.27, 0.215, -0.17]], 0.072, 0.056, 12), jacket, [0, 0, 0], 1, [0, 0, 0], cloth);
+      body.add('skin', bent([[s * 0.272, 0.22, -0.16], [s * 0.21, 0.18, -0.3], [s * 0.135, 0.165, -0.4]], 0.057, 0.043, 12), jacket, [0, 0, 0], 1, [0, 0, 0], cloth);
+      body.add('skin', S.ring, dark, [s * 0.143, 0.166, -0.39], [0.045, 0.045, 0.16], [0, s * 0.65, 0]);
+      body.add('skin', S.ball, SKIN, [s * 0.108, 0.162, -0.44], [0.075, 0.06, 0.1], [0, s * 0.6, 0]);
+      for (let i = 0; i < 4; i++) body.add('skin', S.limb, SKIN, [s * (0.128 - i * 0.022), 0.137, -0.478 - i * 0.004], [0.021, 0.026, 0.021], [0.9, 0, 0]);
+      body.add('skin', S.ball, jeans, [s * 0.085, 0.03, 0.02], [0.2, 0.18, 0.23], [0, 0, 0], cloth);
+      body.add('skin', bent([[s * 0.09, 0.03, 0], [s * 0.26, 0.045, -0.13], [s * 0.36, -0.01, -0.24]], 0.098, 0.076, 12), jeans, [0, 0, 0], 1, [0, 0, 0], cloth);
+      body.add('skin', S.ball, jeans, [s * 0.365, -0.015, -0.245], 0.158, [0, 0, 0], cloth);
+      body.add('skin', bent([[s * 0.367, -0.02, -0.24], [s * 0.4, -0.2, -0.17], [s * 0.4, -0.37, -0.1]], 0.076, 0.055, 12), jeans, [0, 0, 0], 1, [0, 0, 0], cloth);
+      body.add('smooth', S.tube, '#4a2c1a', [s * 0.4, -0.4, -0.095], [0.125, 0.13, 0.13]);                 // boots
+      body.add('smooth', S.ball, '#4a2c1a', [s * 0.405, -0.46, -0.15], [0.12, 0.1, 0.26]);
+      body.add('smooth', S.box, '#17120f', [s * 0.405, -0.505, -0.145], [0.105, 0.028, 0.235]);
+    }
+    // head
+    head.add('skin', S.ball, SKIN, [0, 0.13, 0], [0.205, 0.265, 0.235]);
+    head.add('skin', S.ball, SKIN, [0, 0.06, -0.03], [0.155, 0.15, 0.17]);
+    head.add('skin', S.ball, shift(SKIN, 0, 0, 0.02), [0, 0.105, -0.122], [0.036, 0.055, 0.05]);
+    head.add('skin', S.ball, '#a8584a', [0, 0.05, -0.108], [0.066, 0.018, 0.02]);
+    for (const s of both) {
+      head.add('skin', S.ball, SKIN, [s * 0.104, 0.115, 0.008], [0.028, 0.068, 0.046]);
+      head.add('eye', S.dot, '#ffffff', [s * 0.042, 0.138, -0.1], [0.042, 0.027, 0.026]);
+      head.add('eye', S.dot, '#3a2415', [s * 0.041, 0.138, -0.111], [0.02, 0.022, 0.012]);
+      head.add('eye', S.limb, HAIR, [s * 0.043, 0.168, -0.106], [0.01, 0.036, 0.012], [0, 0, PI / 2 + s * 0.12]);
+    }
+    // hair: a cap with lots of locks over it
+    head.add('skin', S.ball, HAIR, [0, 0.163, 0.022], [0.226, 0.232, 0.236], [0, 0, 0], { uv: [8, 2] });
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.399, u = 0.98 - i / 46 * 1.05, r = Math.sqrt(1 - u * u), front = Math.sin(a) * r < -0.45;
+      if (front && u < 0.42) continue; // keep the face clear
+      const at = [Math.cos(a) * r * 0.106, 0.165 + u * 0.112, 0.022 + Math.sin(a) * r * 0.112];
+      head.add('skin', S.ball, shift(HAIR, 0, 0, (i % 4) * 0.018), at, [0.05, 0.026, 0.092], [Math.sin(a) * r * 0.9 + 0.35, -a * 0.12, Math.cos(a) * 0.8]);
+    }
+    const scarf = new Kit().add('skin', bent([[0, 0, 0], [0.02, 0.03, 0.16], [-0.03, 0.0, 0.34], [0.03, 0.05, 0.52]], 0.034, 0.05, 8, 14), '#e23a2e', [0, 0, 0], [1.3, 0.45, 1]);
+    return [body.bake(), head.bake(), scarf.bake()];
+  })());
+  const g = assemble(baked[0]), head = assemble(baked[1]), scarf = assemble(baked[2]);
+  head.position.set(0, 0.64, -0.012); scarf.position.set(0.03, 0.585, 0.07);
+  g.add(head, scarf);
+  g.userData.head = head; g.userData.scarf = scarf;
+  g.scale.setScalar(1.45);
+  return g;
+}
+export function movePerson(g, time, turn, climb) { // leans into turns and looks where you are going
+  g.rotation.set(-0.3 - climb * 0.15, 0, -turn * 0.28);
+  g.position.y = g.userData.seat + Math.sin(time * 9) * 0.015;
+  g.userData.head.rotation.set(0.24 + climb * 0.35, -turn * 0.5, turn * 0.12);
+  g.userData.scarf.rotation.set(Math.sin(time * 11) * 0.16 + 0.1, Math.sin(time * 8) * 0.25, 0);
 }
 
 // Paints a creature one colour (its shape stays the same), or puts its own colours back.

@@ -197,7 +197,7 @@ function drawHud() {
   put('double', p.star > 0, (v) => $('hudCoins').classList.toggle('double', v));
   put('shields', p.shields, (v) => $('shields').replaceChildren(...Array.from({ length: v }, () => el('i'))));
   put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? `Riding: ${v} chances` : 'Riding: 1 chance'; });
-  put('team', p.team.length, (v) => { $('team').textContent = `${v} creature${v === 1 ? '' : 's'} left`; });
+  put('team', p.team.length, (v) => { $('team').hidden = v === 0; $('team').textContent = `${v} creature${v === 1 ? '' : 's'} left`; });
   put('lives', !p.riding && jet.chances ? p.chances : -1, (v) => { $('lives').hidden = v < 0; $('lives').textContent = v > 1 ? `${v} chances` : 'Last chance!'; });
   const kind = p.riding ? '' : jet.button || '';
   put('power', `${kind}${p.doubles}${p.twin}${p.rollWait > 0}`, () => {
