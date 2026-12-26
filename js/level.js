@@ -204,15 +204,17 @@ export function buildLevel(index) {
 
   // Coins: trails along every safe route, with gaps in them.
   const coins = [];
-  const step = 4.6;
+  // The first levels have no creatures to catch, so their coins come in pairs and closer together.
+  const rich = index < WILD_FROM, step = rich ? 3.4 : 4.6;
+  const coin = (c) => { if (rich) coins.push({ ...c, x: c.x - 0.75 }, { ...c, x: c.x + 0.75 }); else coins.push(c); };
   for (let d = speed * 2, i = 0; d < length - speed; d += step, i++) {
-    if (i % 13 < 9) coins.push({ d, ...path(d) });
-    if (i % 15 < 9 && d > speed * 4) coins.push({ d, ...deep(d) });
+    if (i % 13 < 9) coin({ d, ...path(d) });
+    if (i % 15 < 9 && d > speed * 4) coin({ d, ...deep(d) });
   }
   for (const s of shortcuts) {
     for (let d = s.from + ramp * 0.7, i = 0; d < s.to - ramp * 0.5; d += step, i++) {
-      if (i % 11 < 8) coins.push({ d, ...lanePoint(s, d), side: true });
-      if (i % 11 < 6) coins.push({ d, x: lanePoint(s, d).x, y: -4.2, side: true });
+      if (i % 11 < 8) coin({ d, ...lanePoint(s, d), side: true });
+      if (i % 11 < 6) coin({ d, x: lanePoint(s, d).x, y: -4.2, side: true });
     }
   }
   coins.sort((a, b) => a.d - b.d);

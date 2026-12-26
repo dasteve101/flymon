@@ -34,7 +34,7 @@ export function initGame(canvas) {
   const rim = new THREE.TorusGeometry(0.6, 0.09, 8, 26), face = new THREE.CylinderGeometry(0.58, 0.58, 0.1, 26).rotateX(Math.PI / 2);
   const mark = new THREE.OctahedronGeometry(0.27, 0).scale(1, 1.25, 0.42);
   coinMesh = new THREE.InstancedMesh(THREE.mergeGeometries([rim, face, mark].map((g) => (g.index ? g.toNonIndexed() : g))),
-    new THREE.MeshStandardMaterial({ color: '#ffc230', metalness: 0.95, roughness: 0.24, emissive: '#c97800', emissiveIntensity: 0.38 }), 240);
+    new THREE.MeshStandardMaterial({ color: '#ffc230', metalness: 0.95, roughness: 0.24, emissive: '#c97800', emissiveIntensity: 0.38 }), 480);
   coinMesh.castShadow = true;
   coinMesh.frustumCulled = false;
   scene.add(coinMesh);
@@ -672,7 +672,7 @@ export function draw(dt) {
   if (portal) { portal.children[0].rotation.z += dt; portal.userData.disc.material.uniforms.t.value = time; }
 
   let n = 0;
-  if (!menu) for (let i = next.coins; i < course.coins.length && n < 240; i++) {
+  if (!menu) for (let i = next.coins; i < course.coins.length && n < 480; i++) {
     const c = course.coins[i];
     if (c.d > p.d + 200) break;
     if (c.taken) continue;
