@@ -8,7 +8,13 @@ function setup() {
   renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(256, 256, false);
   scene = new THREE.Scene();
-  scene.add(new THREE.HemisphereLight('#ffffff', '#8a86b0', 2.4));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // A simple photo studio, so shiny things have something to reflect.
+  const studio = new THREE.Scene(), ball = new THREE.SphereGeometry(20, 24, 16), p = ball.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) { const v = 0.16 + Math.max(0, p.getY(i) / 20) * 0.75 + (Math.abs(p.getX(i) + 9) < 4 && p.getY(i) > 0 ? 3 : 0); col.push(v, v, v * 1.05); }
+  ball.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  studio.add(new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(studio, 0.03).texture;
   const sun = new THREE.DirectionalLight('#ffffff', 2);
   sun.position.set(-3, 5, -5);
   scene.add(sun);
@@ -46,7 +52,7 @@ function shoot(key, build, from) {
   cache.set(key, url);
   return url;
 }
-export const creaturePic = (c, evolved) => shoot(`c${c.id}${evolved}`, () => makeCreature(c, evolved), new THREE.Vector3(-0.55, 0.3, -1));
+export const creaturePic = (c, form) => shoot(`c${c.id}-${form}`, () => makeCreature(c, form), new THREE.Vector3(-0.55, 0.3, -1));
 export const jetPic = (jet) => shoot(`j${jet.id}`, () => {
   const m = makeJet(jet);
   m.userData.flames.forEach((f) => { f.visible = false; });

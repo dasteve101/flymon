@@ -1,17 +1,27 @@
 // Jets, levels and power-ups. Prices, speeds and colours can be tuned here.
 
+// steer is [sideways speed, up and down speed, how quickly it answers].
+// button is the special power: roll, hover or double.
 export const JETS = [
-  { id: 'night', name: 'Night Jet', price: 0, color: '#7a4dff', body: '#2a2850', trim: '#7a4dff',
-    power: 'No powers. This is where everybody starts.' },
-  { id: 'wood', name: 'Wooden Jet', price: 1000, color: '#e08a35', body: '#a8693a', trim: '#e9b872',
-    power: 'Wood shield: get 5 coins when you crash out, instead of losing 1.' },
-  { id: 'ice', name: 'Ice Jet', price: 2500, color: '#7fefff', body: '#d5f6ff', trim: '#58c4ee',
-    power: 'Hold E to hover in one place like a helicopter.' },
-  { id: 'water', name: 'Water Jet', price: 5000, color: '#1f8bff', body: '#1763c6', trim: '#6ff0e0',
-    power: 'Dive under the water to find secret coins.' },
-  { id: 'dragon', name: 'Dragon Jet', price: 10000, color: '#ff3b26', body: '#b3161b', trim: '#ffc22e',
-    power: 'The best jet. Starts with a shield, and the shield grows back twice.' },
+  { id: 'night', name: 'Night Jet', price: 0, color: '#3a4fd0', steer: [20, 16, 7],
+    power: 'An old, rusty jet with no powers. Everybody starts here.' },
+  { id: 'air', name: 'Air Jet', price: 500, color: '#2fe6b4', steer: [31, 27, 24],
+    power: 'Steers exactly where you want, with no drifting.' },
+  { id: 'wood', name: 'Wooden Jet', price: 1000, color: '#c9803c', steer: [23, 19, 10], button: 'roll',
+    power: 'Barrel roll with Q. Nothing can hit you while you roll. Get 5 coins when you crash out.' },
+  { id: 'water', name: 'Water Jet', price: 5000, color: '#1f8bff', steer: [23, 19, 10], dive: true, chances: 2,
+    power: 'Flies in and out of the water, and has 2 chances.' },
+  { id: 'fire', name: 'Fire Jet', price: 10000, color: '#ff7a12', steer: [25, 21, 12], button: 'double',
+    power: 'Click Double to make a second jet. If one crashes, the other keeps going. Works 5 times.' },
+  { id: 'ice', name: 'Ice Jet', price: 20000, color: '#b5ecff', steer: [24, 20, 12], button: 'hover',
+    power: 'Hold E to stay still in the air, frozen like ice.' },
+  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [27, 23, 15], dive: true, magnet: true,
+    power: 'Flies in and out of the water, and coins always fly to it.' },
+  { id: 'dragon', name: 'Dragon Jet', price: 50000, color: '#ff2a2a', steer: [29, 25, 17], shields: 3,
+    power: 'The best jet of all. Starts with a triple shield.' },
 ];
+export const RIDE_STEER = [24, 20, 12]; // steering while riding a creature
+export const DOUBLES = 5;
 
 export const POWERS = {
   magnet: { name: 'Magnet', seconds: 10, count: 18, color: '#ff4b4b' },
@@ -19,7 +29,7 @@ export const POWERS = {
   turbo: { name: 'Turbo', seconds: 4, count: 12, color: '#ff8a1f' },
   shield: { name: 'Shield', seconds: 0, count: 10, color: '#5ff2ff' },
 };
-export const MAX_SHIELDS = 2;
+export const MAX_SHIELDS = 3;
 export const LEVEL_BONUS = 1000;
 
 // Three landscapes that come round twice. The second time there is more in the way.
@@ -28,16 +38,16 @@ const DESERT = { prop: 'desert', ground: '#e2a45c', water: '#2f9fb0', wall: '#b5
 const ISLAND = { prop: 'island', ground: '#f4dfa4', water: '#19b5d8', wall: '#6d7f8f', trim: '#ff8f7a' };
 
 export const LEVELS = [
-  { ...JUNGLE, name: 'Jungle', speed: 34, gap: 1.6, rival: 3, light: 1, bird: '#ff5a4f',
-    sky: ['#2f8fe8', '#d4f7e4'], fog: '#c4efd6' },
-  { ...DESERT, name: 'Desert', speed: 39, gap: 1.48, rival: 10, light: 1, bird: '#3b2430',
-    sky: ['#3f9be0', '#ffe9bd'], fog: '#ffe3b0' },
-  { ...ISLAND, name: 'Island', speed: 44, gap: 1.38, rival: 18, light: 1, bird: '#ffffff',
-    sky: ['#1f86e8', '#c9f3ff'], fog: '#bcecfb' },
-  { ...JUNGLE, name: 'Jungle Night', speed: 49, gap: 1.28, rival: 26, light: 0.72, bird: '#ffb3f0',
-    sky: ['#08152f', '#2a6f78'], fog: '#235a63', night: true, trim: '#8dff6a' },
-  { ...DESERT, name: 'Desert Sunset', speed: 54, gap: 1.2, rival: 36, light: 0.9, bird: '#2a1430',
-    sky: ['#7a2f7f', '#ff8a4a'], fog: '#ff9d62' },
-  { ...ISLAND, name: 'Island Night', speed: 60, gap: 1.12, rival: 48, light: 0.78, bird: '#fff3a6',
-    sky: ['#0c0a35', '#6a4fb8'], fog: '#4f3f98', night: true },
+  { ...JUNGLE, name: 'Jungle', sun: [0.5, 0.8, 0.3], sunColor: '#fff3da', cloud: ['#ffffff', 0.5], speed: 38, gap: 1.18, rival: 3, light: 1, bird: '#ff5a4f',
+    sky: ['#2f74c8', '#c3dfe4'], fog: '#c4efd6' },
+  { ...DESERT, name: 'Desert', sun: [-0.6, 0.7, 0.25], sunColor: '#fff0cf', cloud: ['#fff6e6', 0.36], speed: 43, gap: 1.12, rival: 10, light: 1, bird: '#3b2430',
+    sky: ['#3f86cc', '#f0dcb8'], fog: '#ffe3b0' },
+  { ...ISLAND, name: 'Island', sun: [0.45, 0.75, -0.2], sunColor: '#fffaf0', cloud: ['#ffffff', 0.48], speed: 48, gap: 1.07, rival: 18, light: 1, bird: '#ffffff',
+    sky: ['#1c6fd0', '#bfe2f2'], fog: '#bcecfb' },
+  { ...JUNGLE, name: 'Jungle Night', sun: [-0.35, 0.5, -0.75], sunColor: '#a9c8ff', cloud: ['#4a6484', 0.46], speed: 53, gap: 1.02, rival: 26, light: 0.72, bird: '#ffb3f0',
+    sky: ['#050b1f', '#1c4048'], fog: '#235a63', night: true, trim: '#8dff6a' },
+  { ...DESERT, name: 'Desert Sunset', sun: [0.3, 0.2, -0.9], sunColor: '#ffb067', cloud: ['#ff9c78', 0.52], speed: 58, gap: 0.97, rival: 36, light: 0.9, bird: '#2a1430',
+    sky: ['#4d3f86', '#f09a62'], fog: '#ff9d62' },
+  { ...ISLAND, name: 'Island Night', sun: [0.3, 0.42, -0.85], sunColor: '#c3c8ff', cloud: ['#5a5590', 0.5], speed: 64, gap: 0.92, rival: 48, light: 0.78, bird: '#fff3a6',
+    sky: ['#070624', '#3b3270'], fog: '#4f3f98', night: true },
 ];

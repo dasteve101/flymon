@@ -10,10 +10,27 @@ A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everythin
 |---|---|---|
 | Steer | W A S D or arrow keys | Pull the circle. Pull it to the edge to go double |
 | Throw the ball | Space | Throw button |
-| Hover (Ice Jet) | Hold E | Hover button |
+| Special power | Roll: Q. Double: Q or click the button. Hover: hold E | The button above Throw |
 | Pause | P or Esc | Pause button |
 
 A creature turns the colour of your jet when it is exactly the right distance away. Throw then.
+
+Each level has a main creek full of obstacles and two quieter paths. Follow the glowing arrows to find them. The Water Jet and the Magic Jet can also dive under the water.
+
+## Jets
+
+| Jet | Coins | Power |
+|---|---|---|
+| Night | Free | None |
+| Air | 500 | Very accurate steering |
+| Wooden | 1,000 | Barrel rolls, and 5 coins when you crash out |
+| Water | 5,000 | Goes under water, 2 chances |
+| Fire | 10,000 | Makes a second jet, 5 times |
+| Ice | 20,000 | Stays still in the air |
+| Magic | 30,000 | Goes under water, coins fly to it |
+| Dragon | 50,000 | Triple shield |
+
+Creatures have four forms. They evolve at levels 25, 50 and 75.
 
 ## Changing the game
 
@@ -22,6 +39,8 @@ There is nothing to build. Edit a file, push it, and the website updates.
 - `js/creatures.js`: names, looks and prices of the creatures
 - `js/data.js`: jets, prices, level speeds and colours, power-ups
 - `js/level.js`: obstacles, coins, paths and how the birds move
+- `js/models.js`: what the jets, creatures and obstacles look like
+- `js/world.js`: the land, water, sky and light
 
 To try it on your own computer, run `python3 -m http.server` in this folder and open http://localhost:8000.
 

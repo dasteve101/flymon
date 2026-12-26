@@ -6,7 +6,6 @@ import { CREATURES } from './creatures.js';
 export const SECONDS = 75;
 export const BOUNDS = { x: 13, yMin: 1.4, yMax: 16.5, dive: -7.5 };
 
-const PATH_AT = [0.3, 0.5, 0.4, 0.6, 0.35]; // where the path starts in levels 1 to 5
 export const SIDE_X = 36;   // how far away the side creek is
 export const SIDE_HALF = 5; // how far you can steer in it
 
@@ -14,6 +13,24 @@ export const SIDE_HALF = 5; // how far you can steer in it
 export function sideCreek(s, d) {
   const k = clamp(Math.min(d - s.from, s.to - d) / s.ramp, 0, 1);
   return s.side * (11 + (SIDE_X - 11) * k * k * (3 - 2 * k));
+}
+
+// Where a line of points is at distance d. Flat close to each point, smooth in between.
+function follow(points, d) {
+  let lo = 0, hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].d <= d) lo = mid; else hi = mid;
+  }
+  const a = points[lo], b = points[hi];
+  const t = clamp(((d - a.d) / (b.d - a.d) - 0.12) / 0.76, 0, 1);
+  const s = t * t * (3 - 2 * t);
+  return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
+}
+// The safe way along a path.
+export function lanePoint(s, d) {
+  const at = follow(s.line, d);
+  return { x: sideCreek(s, d) + at.x, y: at.y };
 }
 
 function makeRng(seed) {
@@ -50,12 +67,12 @@ export function buildLevel(index) {
   const span = (d, x0, x1, y0, y1, hd, kind, extra) =>
     box(d, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, hd, kind, extra);
 
-  // Paths: a side creek with no obstacles that leaves the main one and joins it again.
-  // There are five in the game, one in each level but the last. Each is a sixth of its level.
+  // Two paths in every level: side creeks that leave the main one and join it again.
+  // Each is a sixth of the level long and has just five obstacles.
   const ramp = speed * 1.3;
-  const shortcuts = PATH_AT.slice(index, index + 1).map((at) => {
-    const from = Math.round(length * at), side = rng() < 0.5 ? -1 : 1;
-    return { from, to: from + length / 6, ramp, side };
+  const shortcuts = [0.18, 0.58].map((at) => {
+    const from = Math.round(length * (at + rng() * 0.06)), side = rng() < 0.5 ? -1 : 1;
+    return { from, to: from + length / 6, ramp, side, line: [] };
   });
   const quiet = (d) => shortcuts.some((s) => (d > s.from - speed * 0.7 && d < s.from + ramp * 0.75)
     || (d > s.to - ramp * 0.75 && d < s.to + speed * 0.9));
@@ -64,7 +81,7 @@ export function buildLevel(index) {
   let last = '';
   for (let d = speed * 4; d < length - speed * 2.5; d += speed * L.gap) {
     const prev = points[points.length - 1];
-    const reachX = 10 * L.gap, reachY = 7.5 * L.gap;
+    const reachX = 11 * L.gap, reachY = 8.5 * L.gap;
     // Stay in the middle where a shortcut opens, so going in is always your own choice.
     const fork = shortcuts.some((s) => d > s.from - speed * 1.7 && d < s.from + speed * 2);
     const wide = fork ? 4 : 10;
@@ -103,7 +120,7 @@ export function buildLevel(index) {
       }
     }
     if (type === 'floaters') {
-      for (let i = 0; i < 12 + index * 2; i++) {
+      for (let i = 0; i < 15 + index * 2; i++) {
         const r = rand(1.2, 2.3);
         const fx = rand(-14, 14), fy = rand(2.2, 17);
         if (Math.abs(fx - x) > r + room || Math.abs(fy - y) > r + room) {
@@ -122,37 +139,79 @@ export function buildLevel(index) {
   }
   const lastPoint = points[points.length - 1];
   points.push({ d: Math.max(length - speed * 0.8, lastPoint.d + speed), x: 0, y: 8 }, { d: length + 1000, x: 0, y: 8 });
-  boxes.sort((a, b) => a.d - b.d);
-
   // The safe route. Flat close to each row, smooth in between.
-  function path(d) {
-    let lo = 0, hi = points.length - 1;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (points[mid].d <= d) lo = mid; else hi = mid;
-    }
-    const a = points[lo], b = points[hi];
-    const t = clamp(((d - a.d) / (b.d - a.d) - 0.12) / 0.76, 0, 1);
-    const s = t * t * (3 - 2 * t);
-    return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
+  const path = (d) => follow(points, d);
+
+  // Five obstacles down each path.
+  for (const s of shortcuts) {
+    const first = s.from + ramp * 1.15, last = s.to - ramp * 1.15, c = s.side * SIDE_X;
+    shuffle(['low', 'high', 'left', 'right', pick(['low', 'high'])]).forEach((type, i) => {
+      const d = first + (last - first) * i / 4;
+      let x = 0, y = rand(5, 10);
+      if (type === 'low') { y = rand(8.5, 11); span(d, c - 9, c + 9, -1, y - 2.9, 1.3, 'wall', { trim: 'top' }); }
+      if (type === 'high') { y = rand(4.4, 6.5); span(d, c - 9, c + 9, y + 2.9, 19, 1.3, 'wall', { trim: 'bottom' }); }
+      if (type === 'left') { x = 2.9; span(d, c - 9, c - 0.4, -10, 19, 1.3, 'wall', { trim: 'right', hole: [1, 18] }); }
+      if (type === 'right') { x = -2.9; span(d, c + 0.4, c + 9, -10, 19, 1.3, 'wall', { trim: 'left', hole: [1, 18] }); }
+      s.line.push({ d, x, y });
+    });
+    s.line.unshift({ d: s.from, x: 0, y: 7 });
+    s.line.push({ d: s.to, x: 0, y: 7 });
   }
 
-  // Coins: a trail along the safe route, with gaps in it.
+  // Extra rocks between the rows on the main creek.
+  for (let i = 1; i < points.length - 2; i++) {
+    const mid = (points[i].d + points[i + 1].d) / 2;
+    if (quiet(mid)) continue;
+    for (let k = 0; k < 3 + (index >> 1); k++) {
+      const r = rand(1, 1.9), d = mid + rand(-3, 3), x = rand(-14, 14), y = rand(2.5, 16.5);
+      const clear = [-1, -0.5, 0, 0.5, 1].every((q) => {
+        const at = path(d + q * (r + 3));
+        return Math.abs(at.x - x) > r + 2.7 || Math.abs(at.y - y) > r + 2.4;
+      });
+      if (clear) box(d, x, y, r, r, r, 'rock', { spin: rand(-1, 1) });
+    }
+  }
+
+  // The way through under the water. A bit less to dodge than up in the air.
+  const deepPoints = [{ d: -100, x: 0, y: -4 }, { d: speed * 2.5, x: 0, y: -4 }];
+  const reefs = [];
+  for (const pt of points.slice(2)) {
+    const prev = deepPoints[deepPoints.length - 1];
+    const solid = boxes.filter((b) => b.y - b.hy < -1.5 && Math.abs(b.d - pt.d) < b.hd + 7);
+    let best = 0, room = -99;
+    for (const x of shuffle([-9, -7.5, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 7.5, 9])) {
+      if (Math.abs(x - prev.x) > 11 * L.gap) continue;
+      const free = Math.min(3.4, ...solid.map((b) => Math.abs(b.x - x) - b.hx - (b.amp || 0)));
+      if (free > room + 0.01) { room = free; best = x; }
+    }
+    const y = rand(-6.2, -2.8), d = pt.d;
+    if (room < 1.7) { // too tight: take away whatever pillar is in the way
+      for (const b of solid) if ((b.kind === 'pillar' || b.kind === 'slider') && Math.abs(b.x - best) < b.hx + (b.amp || 0) + 1.7) boxes.splice(boxes.indexOf(b), 1);
+    }
+    deepPoints.push({ d, x: best, y });
+    if (quiet(d) || d > length - speed * 2 || rng() < 0.28) continue;
+    if (y > -4.4 && rng() < 0.4) { reefs.push([d, 0, (-10 + y - 1.9) / 2, 17, (y - 1.9 + 10) / 2, 1.3, 'reef']); continue; }
+    for (let x = -14 + rand(0, 3); x < 15; x += rand(4.5, 7)) {
+      const r = rand(1, 1.7), top = rand(-3.5, -0.8);
+      if (Math.abs(x - best) > r + 2.7) reefs.push([d + rand(-2, 2), x, (top - 10) / 2, r, (top + 10) / 2, r, 'coral']);
+    }
+  }
+  reefs.forEach((r) => box(...r));
+  const deep = (d) => follow(deepPoints, d);
+  boxes.sort((a, b) => a.d - b.d);
+
+  // Coins: trails along every safe route, with gaps in them.
   const coins = [];
   const step = length / 440;
   for (let d = speed * 2, i = 0; d < length - speed; d += step, i++) {
     if (i % 13 < 9) coins.push({ d, ...path(d) });
+    if (i % 15 < 9 && d > speed * 4) coins.push({ d, ...deep(d) });
   }
-  // A line of coins down each path.
   for (const s of shortcuts) {
     for (let d = s.from + ramp * 0.7, i = 0; d < s.to - ramp * 0.5; d += step, i++) {
-      if (i % 11 < 8) coins.push({ d, x: sideCreek(s, d), y: 7 + Math.sin(i * 0.16) * 2.5, side: true });
+      if (i % 11 < 8) coins.push({ d, ...lanePoint(s, d), side: true });
+      if (i % 11 < 6) coins.push({ d, x: lanePoint(s, d).x, y: -4.2, side: true });
     }
-  }
-  // Secret coins under the water for the Water Jet.
-  for (let d = speed * 6; d < length - speed * 5; d += speed * 5) {
-    const cx = rand(-7, 7);
-    for (let i = 0; i < 14; i++) coins.push({ d: d + i * step, x: cx + Math.sin(i * 0.5) * 4, y: -4.5 });
   }
   coins.sort((a, b) => a.d - b.d);
 
@@ -174,10 +233,10 @@ export function buildLevel(index) {
     return { type, ...spot };
   }).sort((a, b) => a.d - b.d);
 
-  // Four of every kind of creature that lives here.
+  // Five of every kind of creature that lives here.
   const species = CREATURES.filter((c) => c.level === index);
   const herd = [];
-  for (let k = 0; k < 4; k++) herd.push(...shuffle(species.slice()));
+  for (let k = 0; k < 5; k++) herd.push(...shuffle(species.slice()));
   const creatures = herd.map((c, i) => ({
     id: c.id,
     d: speed * 4 + (i + rand(0.1, 0.9)) * (length - speed * 9) / herd.length,
@@ -185,14 +244,14 @@ export function buildLevel(index) {
   })).sort((a, b) => a.d - b.d);
 
   const birds = [];
-  const flock = 10 + index * 5;
+  const flock = 14 + index * 5;
   for (let i = 0; i < flock; i++) {
     birds.push({
       d: speed * 6 + (i + rng()) * (length - speed * 10) / flock,
       x: index === 5 ? 0 : rand(-7, 7), y: index === 5 ? 9 : rand(5, 12), t: rand(0, 10),
     });
   }
-  return { index, speed, length, boxes, coins, powers, creatures, birds, path, points, shortcuts };
+  return { index, speed, length, boxes, coins, powers, creatures, birds, path, deep, points, shortcuts };
 }
 
 // How the birds move in each level. Returns how far a bird is from its middle spot at time t.

@@ -1,10 +1,12 @@
 // Screens, buttons and keys.
 import { JETS, LEVELS, POWERS, LEVEL_BONUS } from './data.js';
-import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, isEvolved, creatureName, wildLevel } from './creatures.js';
+import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor, wildLevel } from './creatures.js';
+import { getQuality } from './world.js';
+import { lanePoint } from './level.js';
 import { save, store, resetSave } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
-import { initGame, game, input, update, draw, status, startLevel, showMenu, refreshMenu, throwBall } from './game.js';
+import { initGame, game, input, update, draw, status, startLevel, showMenu, refreshMenu, throwBall, usePower } from './game.js';
 
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat('en');
@@ -53,7 +55,6 @@ function fly(index) {
   document.activeElement?.blur();
   startLevel(index);
   $('hudLevel').textContent = `Level ${index + 1}: ${LEVELS[index].name}`;
-  $('hoverTouch').hidden = save.jet !== 'ice';
   toast('Go!', 'good');
 }
 
@@ -92,7 +93,7 @@ function drawShop() {
         return el('button', {
           className: `tile${owned ? ' owned' : ''}${save.partner === c.id ? ' partner' : ''}`, pressed: chosen === c.id,
           onclick: () => { play('click'); chosen = c.id; drawShop(); },
-        }, el('img', { src: creaturePic(c, owned && isEvolved(lvl)), alt: '' }), creatureName(c, lvl ?? 0),
+        }, el('img', { src: creaturePic(c, owned ? formOf(lvl) : 0), alt: '' }), creatureName(c, lvl ?? 0),
         el('span', { className: 'sub', textContent: owned ? (save.partner === c.id ? `Level ${lvl}, with you` : `Level ${lvl}`) : `${nf.format(c.price)} coins` }));
       })),
     ];
@@ -102,8 +103,8 @@ function drawShop() {
 }
 
 function drawDetail() {
-  const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, grown = owned && isEvolved(lvl);
-  const kids = [el('img', { src: creaturePic(c, grown), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
+  const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, form = owned ? formOf(lvl) : 0;
+  const kids = [el('img', { src: creaturePic(c, form), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
   if (!owned) {
     const any = Object.keys(save.owned).length > 0;
     kids.push(el('p', { textContent: `Lives in level ${c.level + 1}, ${LEVELS[c.level].name}. You can catch it there for free, or buy it here.` }));
@@ -115,8 +116,7 @@ function drawDetail() {
   } else {
     const bar = el('div', { className: 'bar' }, el('div'));
     bar.firstChild.style.width = `${lvl}%`;
-    kids.push(el('p', { textContent: `Level ${lvl} of ${MAX_LEVEL}. ${grown ? 'Survives 2 crashes and hits twice as hard.' : 'Survives 1 crash.'}` }), bar);
-    if (!grown) kids.push(el('div', { className: 'evo' }, el('img', { src: creaturePic(c, true), alt: '' }), el('p', { textContent: `Evolves into ${c.evolved} at level ${EVOLVE_AT}` })));
+    kids.push(el('p', { textContent: `Level ${lvl} of ${MAX_LEVEL}. Survives ${crashesFor(lvl)} crash${form ? 'es' : ''}.` }), bar);
     const feed = (n) => {
       const levels = Math.min(n, MAX_LEVEL - lvl), cost = levels * FEED_COST;
       return el('button', {
@@ -124,8 +124,9 @@ function drawDetail() {
         textContent: levels === 0 ? 'Top level' : `+${levels} level${levels > 1 ? 's' : ''}: ${cost} coins`,
         onclick: () => {
           save.coins -= cost; save.owned[c.id] = lvl + levels; store();
-          play(!grown && isEvolved(lvl + levels) ? 'evolve' : 'power');
-          if (!grown && isEvolved(lvl + levels)) toast(`${c.name} evolved into ${c.evolved}!`, 'good');
+          const next = formOf(lvl + levels);
+          play(next > form ? 'evolve' : 'power');
+          if (next > form) toast(`${c.names[form]} evolved into ${c.names[next]}!`, 'good');
           drawShop(); showCoins();
         },
       });
@@ -136,6 +137,8 @@ function drawDetail() {
       onclick: () => { save.partner = c.id; store(); play('click'); drawShop(); },
     }));
   }
+  kids.push(el('div', { className: 'forms' }, ...c.names.map((name, i) => el('figure', { className: owned && i === form ? 'now' : '' },
+    el('img', { src: creaturePic(c, i), alt: '' }), el('figcaption', {}, name, el('small', { textContent: i ? `Level ${EVOLVE_AT[i - 1]}` : 'Start' }))))));
   $('detail').replaceChildren(...kids);
 }
 
@@ -195,11 +198,19 @@ function drawHud() {
   put('coins', save.coins, (v) => { $('hudCoins').lastElementChild.textContent = nf.format(v); });
   put('double', p.star > 0, (v) => $('hudCoins').classList.toggle('double', v));
   put('shields', p.shields, (v) => $('shields').replaceChildren(...Array.from({ length: v }, () => el('i'))));
-  put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? 'Riding: 2 crashes left' : 'Riding: last chance!'; });
+  put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? `Riding: ${v} chances` : 'Riding: last chance!'; });
+  put('lives', !p.riding && jet.chances ? p.chances : -1, (v) => { $('lives').hidden = v < 0; $('lives').textContent = v > 1 ? `${v} chances` : 'Last chance!'; });
+  const kind = p.riding ? '' : jet.button || '';
+  put('power', `${kind}${p.doubles}${p.twin}${p.rollWait > 0}`, () => {
+    const b = $('powerBtn');
+    b.hidden = !kind;
+    b.replaceChildren(...({ hover: ['Hover', 'E'], roll: ['Roll', 'Q'], double: [`Double (${p.doubles})`, 'Q'] }[kind] || ['', '']).map((t, i) => el(i ? 'kbd' : 'span', { textContent: t })));
+    b.disabled = kind === 'double' ? p.twin || p.doubles === 0 : kind === 'roll' && p.rollWait > 0;
+  });
   put('track', Math.round(p.d / course.length * 200) / 2, (v) => { $('track').style.width = `${Math.min(100, v)}%`; });
   put('caught', `${course.index}:${save.caught.length}`, () => { $('hudCaught').textContent = `Caught ${levelCreatures.filter((c) => save.caught.includes(c.id)).length} of ${levelCreatures.length}`; });
-  const bars = ['turbo', 'magnet', 'star'].filter((k) => p[k] > 0).map((k) => [k, POWERS[k].name, p[k] / POWERS[k].seconds, POWERS[k].color, Math.ceil(p[k])]);
-  if (jet.id === 'ice' && !p.riding) bars.push(['hover', document.body.classList.contains('touching') ? 'Hover' : 'Hover (hold E)', p.fuel, '#7fefff', '']);
+  const bars = ['turbo', 'magnet', 'star'].filter((k) => p[k] > 0.01).map((k) => [k, POWERS[k].name, p[k] / POWERS[k].seconds, POWERS[k].color, Math.ceil(p[k])]);
+  if (jet.button === 'hover' && !p.riding) bars.push(['hover', 'Hover', p.fuel, '#b5ecff', '']);
   put('bars', bars.map((b) => b[0]).join(), () => $('timers').replaceChildren(...bars.map((b) => { const d = el('div', {}, el('span'), el('i')); d.style.setProperty('--c', b[3]); return d; })));
   bars.forEach((b, i) => {
     const d = $('timers').children[i];
@@ -222,6 +233,7 @@ addEventListener('keydown', (e) => {
   if (KEYS[e.code]) { held.add(KEYS[e.code]); steer(); e.preventDefault(); }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) throwBall(); }
   if (e.code === 'KeyE') input.hover = true;
+  if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) usePower();
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) pause();
 });
 addEventListener('keyup', (e) => {
@@ -255,8 +267,8 @@ if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touchi
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.body.classList.add('touching'); }, true);
 document.addEventListener('contextmenu', (e) => { if (document.body.classList.contains('touching')) e.preventDefault(); });
 $('throwTouch').addEventListener('pointerdown', (e) => { e.preventDefault(); throwBall(); });
-$('hoverTouch').addEventListener('pointerdown', () => { input.hover = true; });
-for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('hoverTouch').addEventListener(type, () => { input.hover = false; });
+$('powerBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); input.hover = true; usePower(); });
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('powerBtn').addEventListener(type, () => { input.hover = false; });
 
 // ---- Buttons ----
 document.addEventListener('click', unlockSound, true);
@@ -283,4 +295,4 @@ function renderLoop(now) {
   }
   requestAnimationFrame(renderLoop);
 }
-window.flymon = { game, input, status, update, draw, save, store, startLevel, throwBall }; // handy for testing in the console
+window.flymon = { game, input, status, update, draw, save, store, startLevel, throwBall, usePower, lanePoint, getQuality }; // handy for testing in the console

@@ -1,14 +1,14 @@
 // The flying part: steering, obstacles, catching, power-ups and crashing.
 import * as THREE from '../vendor/three.min.js';
-import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS } from './data.js';
-import { CREATURES, isEvolved, creatureName, crashesFor } from './creatures.js';
+import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, RIDE_STEER, DOUBLES } from './data.js';
+import { CREATURES, formOf, creatureName, crashesFor } from './creatures.js';
 import { buildLevel, birdOffset, catchRange, sideCreek, SIDE_HALF, BOUNDS } from './level.js';
 import { save, store, addCreature } from './save.js';
 import { play, engineSound } from './sound.js';
+import { initWorld, setWorld, moveWorld, render, watchSpeed, VIEW } from './world.js';
 import * as M from './models.js';
 
 const clamp = THREE.MathUtils.clamp;
-const VIEW = 260; // how far ahead things appear
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const input = { x: 0, y: 0, hover: false };
@@ -18,134 +18,59 @@ export const game = {
   on: {},       // the screens plug in here: toast, over, won, caught
 };
 
-let renderer, scene, camera, sky, stars, hemi, sun, water, waterTex, bed, banks, sea, fogColor, waterFog;
-let course, theme, root, jetModel, jet, partnerModel, rival, portal, coinMesh, orbTemplate, shadow, bubble, bubble2, tintMat;
+let scene, camera;
+let course, theme, root, jetModel, twinModel, jet, partnerModel, rival, portal, coinMesh, orbTemplate, shadow, bubbles, tintMat;
 let friends = [];
-let bits, propPool = [], props = new Map();
+let bits;
 let live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
 let next = {};
 let p, time = 0, shake = 0;
 const tmp = new THREE.Object3D(), color = new THREE.Color();
 
 export function initGame(canvas) {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#ffffff', 90, VIEW);
-  camera = new THREE.PerspectiveCamera(66, 1, 0.1, 900);
-  hemi = new THREE.HemisphereLight('#ffffff', '#77719a', 2);
-  sun = new THREE.DirectionalLight('#fff4dd', 2);
-  sun.position.set(-4, 8, 5);
-  scene.add(hemi, sun);
+  ({ scene, camera } = initWorld(canvas));
 
-  sky = new THREE.Mesh(new THREE.SphereGeometry(600, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }));
-  sky.renderOrder = -2;
-  const pts = [];
-  for (let i = 0; i < 700; i++) {
-    const v = new THREE.Vector3().randomDirection().multiplyScalar(560);
-    pts.push(v.x, Math.abs(v.y) + 20, v.z);
-  }
-  stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)),
-    new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false, depthWrite: false }));
-  stars.renderOrder = -1;
-  scene.add(sky, stars);
-
-  waterTex = new THREE.CanvasTexture(waveCanvas());
-  waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
-  waterTex.repeat.set(3, 60);
-  water = new THREE.Mesh(new THREE.PlaneGeometry(36, 720), new THREE.MeshLambertMaterial({ map: waterTex, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
-  water.rotation.x = -Math.PI / 2;
-  bed = new THREE.Mesh(new THREE.PlaneGeometry(36, 720), new THREE.MeshLambertMaterial());
-  bed.rotation.x = -Math.PI / 2; bed.position.y = -9.5;
-  const bankMat = new THREE.MeshLambertMaterial();
-  banks = [-1, 1].map((s) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 11, 720), bankMat);
-    m.position.y = -4.9;
-    return m;
-  });
-  sea = new THREE.Mesh(new THREE.PlaneGeometry(1000, 720), new THREE.MeshLambertMaterial());
-  sea.rotation.x = -Math.PI / 2; sea.position.y = 0.1;
-  scene.add(water, bed, sea, ...banks);
-
-  coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 14).rotateX(Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: '#ffc91f', emissive: '#ffae00', emissiveIntensity: 0.45 }), 160);
+  const rim = new THREE.TorusGeometry(0.6, 0.09, 8, 26), face = new THREE.CylinderGeometry(0.58, 0.58, 0.1, 26).rotateX(Math.PI / 2);
+  const mark = new THREE.OctahedronGeometry(0.27, 0).scale(1, 1.25, 0.42);
+  coinMesh = new THREE.InstancedMesh(THREE.mergeGeometries([rim, face, mark].map((g) => (g.index ? g.toNonIndexed() : g))),
+    new THREE.MeshStandardMaterial({ color: '#ffc230', metalness: 0.95, roughness: 0.24, emissive: '#c97800', emissiveIntensity: 0.38 }), 240);
+  coinMesh.castShadow = true;
   coinMesh.frustumCulled = false;
   scene.add(coinMesh);
 
-  shadow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  const bubbleGeo = new THREE.IcosahedronGeometry(1, 2);
-  bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: '#6ff5ff', transparent: true, opacity: 0.22, depthWrite: false }));
-  bubble2 = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.25, depthWrite: false }));
-  scene.add(shadow, bubble, bubble2);
+  shadow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.32, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 2;
+  scene.add(shadow);
+  // Shields: up to three glassy shells, one inside the other.
+  bubbles = [0, 1, 2].map((i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(['#4fe9ff', '#7fb4ff', '#d59bff'][i]) } },
+      vertexShader: 'varying float r; void main(){ vec3 n=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.); r=1.-abs(dot(n,normalize(-p.xyz))); gl_Position=projectionMatrix*p; }',
+      fragmentShader: 'varying float r; uniform vec3 c; void main(){ gl_FragColor=vec4(c*(pow(r,4.)*.75+.012),1.); }',
+    }));
+    m.scale.set(2.9 + i * 0.35, 1.6 + i * 0.3, 3.1 + i * 0.35);
+    scene.add(m);
+    return m;
+  });
 
-  const bitMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 240);
+  const bitMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.6, 0), new THREE.MeshBasicMaterial(), 240);
   bitMesh.frustumCulled = false;
   bits = { mesh: bitMesh, list: Array.from({ length: 240 }, () => ({ life: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 0 })), i: 0 };
   for (let i = 0; i < 240; i++) bitMesh.setColorAt(i, color.set('#fff'));
   scene.add(bitMesh);
 
-  tintMat = new THREE.MeshLambertMaterial({ flatShading: true });
-  resize();
-  addEventListener('resize', resize);
+  tintMat = new THREE.MeshStandardMaterial({ roughness: 0.4 });
   showMenu(save.level);
 }
 
-function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 0.8 ? 84 : 66;
-  camera.updateProjectionMatrix();
-}
-
-function waveCanvas() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d6d6d6'; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round';
-  for (const [x, y, w] of [[8, 20, 40], [70, 40, 46], [20, 72, 34], [78, 98, 36], [4, 112, 30]]) {
-    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 9, x + w, y); g.stroke();
-  }
-  return c;
-}
-
-function setTheme(index) {
-  theme = LEVELS[index];
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 256;
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.1, theme.sky[0]); grad.addColorStop(0.46, theme.sky[1]); grad.addColorStop(0.5, theme.fog); grad.addColorStop(1, theme.fog);
-  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
-  sky.material.map?.dispose();
-  sky.material.map = new THREE.CanvasTexture(c);
-  sky.material.map.colorSpace = THREE.SRGBColorSpace;
-  sky.material.needsUpdate = true;
-  stars.visible = !!theme.night;
-  fogColor = new THREE.Color(theme.fog);
-  waterFog = new THREE.Color(theme.water).multiplyScalar(0.55);
-  scene.fog.color.copy(fogColor);
-  hemi.intensity = 2.1 * theme.light; sun.intensity = 2.1 * theme.light;
-  water.material.color.set(theme.water);
-  bed.material.color.set(theme.water).multiplyScalar(0.5);
-  banks[0].material.color.set(theme.ground);
-  const land = theme.prop === 'island' ? 52 : 300; // islands have sea on the far side
-  banks.forEach((b, i) => { b.scale.x = land; b.position.x = (i ? 1 : -1) * (17.5 + land / 2); });
-  sea.visible = land < 300;
-  sea.material.color.set(theme.water);
-  props.forEach((m) => scene.remove(m));
-  props.clear();
-  let seed = index * 97 + 5;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 5; i++) rnd();
-  propPool = Array.from({ length: 12 }, () => M.makeProp(theme.prop, rnd));
-}
+// Frees the memory of a one-off model.
+const drop = (model) => model.traverse((o) => o.geometry?.dispose());
 
 function clearRun() {
   if (root) scene.remove(root);
   root = new THREE.Group();
   scene.add(root);
+  for (const b of live.boxes) drop(b.model);
   live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
   next = { boxes: 0, creatures: 0, birds: 0, powers: 0, coins: 0 };
   rival = null; partnerModel = null; portal = null; friends = [];
@@ -153,48 +78,69 @@ function clearRun() {
 
 function setup(index) {
   clearRun();
-  setTheme(index);
   course = buildLevel(index);
+  theme = LEVELS[index];
+  setWorld(theme, course);
   jet = JETS.find((j) => j.id === save.jet) || JETS[0];
   jetModel = M.makeJet(jet);
-  root.add(jetModel);
+  twinModel = M.makeJet(jet);
+  twinModel.visible = false;
+  root.add(jetModel, twinModel);
   tintMat.color.set(jet.color); tintMat.emissive.set(jet.color);
   orbTemplate = M.makeOrb(jet.color);
   p = {
     x: 0, y: 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
-    shields: jet.id === 'dragon' ? 1 : 0, regrow: jet.id === 'dragon' ? 2 : 0, regrowIn: 0,
-    safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
-    riding: false, hp: 0, ballWait: 0, coins: 0, caught: 0, lane: null,
+    shields: jet.shields || 0, chances: jet.chances || 1, doubles: jet.button === 'double' ? DOUBLES : 0, twin: false,
+    roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
+    riding: false, hp: 0, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
   };
   if (save.partner !== null) {
-    partnerModel = M.makeCreature(CREATURES[save.partner], isEvolved(save.owned[save.partner]));
+    partnerModel = M.makeCreature(CREATURES[save.partner], formOf(save.owned[save.partner]));
     root.add(partnerModel);
   }
 }
 
-// Pretend friends. They fly along the safe way ahead of you, and nothing hurts them.
-const FRIEND_LOOKS = [
-  { id: 'friend', body: '#2fae62', trim: '#c8ff5a' }, { id: 'friend', body: '#e85fa8', trim: '#ffe0f2' }, { id: 'friend', body: '#ff9a2e', trim: '#fff0b0' },
-];
+// Pretend friends. They fly behind you in the same jet as yours, going where you went, and nothing hurts them.
+const FRIEND_SPOTS = [{ back: 3.6, side: -4.6 }, { back: 3.6, side: 4.6 }, { back: 1.2, side: 8.4 }];
 function makeFriends() {
-  return FRIEND_LOOKS.slice(0, save.friends).map((look, i) => {
-    const model = M.makeJet(look), label = M.makeLabel(save.names[i] || `Friend ${i + 1}`, look.trim);
-    model.scale.setScalar(0.8);
+  return FRIEND_SPOTS.slice(0, save.friends).map((spot, i) => {
+    const model = M.makeJet(jet), label = M.makeLabel(save.names[i] || `Friend ${i + 1}`, '#ffffff');
+    model.scale.setScalar(0.82);
     root.add(model, label);
-    return { model, label, rel: 13 + i * 9, slot: [-1.7, 1.7, 0][i], x: 0, y: 7 };
+    return { ...spot, model, label, x: spot.side, y: 7, roll: 0 };
   });
 }
 function drawFriends(dt) {
+  p.trail.push([p.d, p.x, p.y]);
+  while (p.trail.length > 2 && p.trail[1][0] < p.d - 14) p.trail.shift();
   friends.forEach((f, i) => {
-    const d = p.d + f.rel, lane = p.lane && d < p.lane.to ? p.lane : null;
-    const at = lane ? { x: sideCreek(lane, d), y: 7 + i } : course.path(d);
-    const k = 1 - Math.exp(-dt * 12), old = f.x;
-    f.x += (at.x + f.slot * (lane ? 1.6 : 1) - f.x) * k;
-    f.y += (at.y + Math.sin(time * 1.6 + i * 2) * 0.4 - f.y) * k;
+    const d = p.d - f.back, spot = p.trail.find((t) => t[0] >= d - 4) || [0, p.x, p.y];
+    const mid = p.lane ? sideCreek(p.lane, d) : 0, room = p.lane ? 7 : 14.5;
+    const side = i === 2 && p.x - mid > 3 ? -f.side : f.side; // the third friend picks the side with more room
+    const k = 1 - Math.exp(-dt * 7), old = f.x;
+    f.x += (clamp(spot[1] + side * (p.lane ? 0.8 : 1), mid - room, mid + room) - f.x) * k;
+    f.y += (spot[2] - 0.5 + Math.sin(time * 1.7 + i * 2) * 0.3 - f.y) * k;
+    f.roll += ((old - f.x) * 2.4 - f.roll) * Math.min(1, dt * 6);
     f.model.position.set(f.x, f.y, -d);
-    f.model.rotation.z += ((old - f.x) * 3 - f.model.rotation.z) * Math.min(1, dt * 6);
-    f.label.position.set(f.x, f.y + 1.7, -d);
+    f.model.rotation.z = f.roll;
+    M.runJet(f.model, time, dt, p.turbo > 0, p.hovering);
+    f.label.position.set(f.x, f.y + 1.15, -d);
   });
+}
+
+// The special button: roll for the Wooden Jet, double for the Fire Jet. (Hovering is held down instead.)
+export function usePower() {
+  if (game.mode !== 'fly' || p.riding) return;
+  if (jet.button === 'roll' && p.rollWait <= 0) {
+    p.roll = 0.75; p.rollWait = 2.6; p.rollDir = p.vx > 0 ? -1 : 1;
+    p.safe = Math.max(p.safe, 0.75);
+    play('throw');
+  }
+  if (jet.button === 'double') {
+    if (p.twin) toast('You already have two jets', 'dull');
+    else if (p.doubles <= 0) { toast('No doubles left', 'dull'); play('no'); }
+    else { p.doubles--; p.twin = true; burst(p.x + 2, p.y, p.d, '#ff7a12', 26, 10); play('power'); toast('Two jets!', 'good'); }
+  }
 }
 
 export function showMenu(index) {
@@ -207,7 +153,7 @@ export function refreshMenu() { if (game.mode === 'menu') setup(save.level); }
 export function startLevel(index) {
   setup(index);
   save.level = index; store();
-  course.shortcuts.forEach((s) => root.add(makeSideCreek(s)));
+  course.shortcuts.forEach((s) => root.add(makeSigns(s)));
   friends = makeFriends();
   portal = makePortal();
   root.add(portal);
@@ -215,31 +161,12 @@ export function startLevel(index) {
   game.mode = 'fly';
 }
 
-// The side creek is a strip of water lying on the land, with a sandy edge.
-function makeSideCreek(s) {
+// Arrows that show where a path starts.
+function makeSigns(s) {
   const g = new THREE.Group();
-  const strip = (half, y, material, uv) => {
-    const pos = [], tex = [], idx = [], n = 90;
-    for (let i = 0; i <= n; i++) {
-      const d = s.from - 4 + (s.to - s.from + 8) * i / n, c = sideCreek(s, d);
-      const edge = [c - half, c + half].map((x) => (s.side > 0 ? Math.max(x, 17.4) : Math.min(x, -17.4)));
-      pos.push(edge[0], y, -d, edge[1], y, -d);
-      tex.push(0, d / 12, uv, d / 12);
-      if (i < n) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
-    geo.setIndex(idx); geo.computeVertexNormals();
-    g.add(new THREE.Mesh(geo, material));
-  };
-  const own = waterTex.clone();
-  own.repeat.set(1, 1); own.offset.set(0, 0);
-  strip(8.6, 0.68, new THREE.MeshLambertMaterial({ color: new THREE.Color(theme.ground).multiplyScalar(0.72) }), 1);
-  strip(7.4, 0.78, new THREE.MeshLambertMaterial({ color: theme.water, map: own }), 1.2);
-  for (const back of [1.6, 0.8]) {
+  for (const back of [1.7, 0.8]) {
     const sign = M.makeSign(s.side);
-    sign.position.set(s.side * 7, 12.5, -(s.from - course.speed * (back - 0.8)));
+    sign.position.set(s.side * 7.5, 12.5, -(s.from - course.speed * (back - 0.8)));
     g.add(sign);
   }
   return g;
@@ -247,7 +174,7 @@ function makeSideCreek(s) {
 
 function makePortal() {
   const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(11, 0.9, 10, 40), M.mat('#ffd52e', { glow: 0.7 }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(11, 0.9, 20, 80), new THREE.MeshStandardMaterial({ color: '#ffc230', metalness: 1, roughness: 0.22, emissive: '#ff9a00', emissiveIntensity: 0.35 }));
   const disc = new THREE.Mesh(new THREE.CircleGeometry(10.8, 40), new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
     vertexShader: 'varying vec2 v; void main(){ v = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -255,7 +182,7 @@ function makePortal() {
       void main(){ float r=length(v), a=atan(v.y,v.x);
         float s=.5+.5*sin(a*4.+r*11.-t*5.);
         vec3 c=mix(vec3(.36,.12,.85),vec3(.25,.95,1.),s); c=mix(vec3(1.),c,smoothstep(0.,.45,r));
-        gl_FragColor=vec4(c,.92); }`,
+        gl_FragColor=vec4(c*(1.1+.5*s),.94); }`,
   }));
   g.add(ring, disc);
   g.userData.disc = disc;
@@ -322,7 +249,7 @@ function finishThrow(b) {
   if (!save.caught.includes(c.id)) save.caught.push(c.id);
   toast(isNew ? `New! You caught ${kind.name}!` : `${creatureName(kind, save.owned[c.id])} grew to level ${save.owned[c.id]}`, 'good');
   if (!partnerModel) {
-    partnerModel = M.makeCreature(kind, isEvolved(save.owned[c.id]));
+    partnerModel = M.makeCreature(kind, formOf(save.owned[c.id]));
     root.add(partnerModel);
   }
   const here = CREATURES.filter((k) => k.level === course.index);
@@ -346,7 +273,18 @@ function crash() {
     burst(p.x, p.y, p.d, '#6ff5ff', 34, 14);
     play('shield');
     toast('Your shield broke!', 'bad');
-    if (p.regrow > 0 && !p.riding) p.regrowIn = 1;
+    return true;
+  }
+  if (p.twin && !p.riding) { // the other jet takes over
+    p.twin = false; p.safe = 1.8;
+    play('crash'); burst(p.x + 2.4, p.y, p.d, '#ff7a12', 40, 15, 0.5);
+    toast('Your other jet took over!', 'bad');
+    return true;
+  }
+  if (p.chances > 1 && !p.riding) {
+    p.chances--; p.safe = 2;
+    play('crash'); burst(p.x, p.y, p.d, '#6fd6ff', 40, 15, 0.45);
+    toast(p.chances === 1 ? 'Last chance!' : `${p.chances} chances left!`, 'bad');
     return true;
   }
   play('crash');
@@ -364,7 +302,7 @@ function crash() {
   }
   if (p.riding) {
     p.hp--;
-    if (p.hp > 0) { p.safe = 2.2; toast('One more crash left!', 'bad'); return true; }
+    if (p.hp > 0) { p.safe = 2.2; toast(p.hp === 1 ? 'Last chance!' : `${p.hp} chances left!`, 'bad'); return true; }
   }
   const change = jet.id === 'wood' ? 5 : -Math.min(1, save.coins);
   save.coins += change;
@@ -381,6 +319,7 @@ function crash() {
 function smash(b) {
   b.broken = true;
   root.remove(b.model);
+  drop(b.model);
   for (let i = 0; i < 3; i++) burst(p.x + (i - 1) * 3, p.y + (Math.random() - 0.5) * 4, b.d, i === 1 ? theme.trim : theme.wall, 14, 16, 0.8);
   play('smash');
   shake = Math.max(shake, 0.5);
@@ -409,7 +348,7 @@ function getPower(type) {
   burst(p.x, p.y, p.d + 2, POWERS[type].color, 16, 10);
   play('power');
   if (type === 'shield') {
-    if (p.shields < MAX_SHIELDS) { p.shields++; toast(p.shields === 2 ? 'Double shield!' : 'Shield on!', 'good'); }
+    if (p.shields < MAX_SHIELDS) { p.shields++; toast(['', 'Shield on!', 'Double shield!', 'Triple shield!'][p.shields], 'good'); }
     else toast('Shields are full', 'dull');
     return;
   }
@@ -429,7 +368,7 @@ function spawn(kind, ahead, make) {
 }
 function sweep(kind) {
   live[kind] = live[kind].filter((o) => {
-    if (o.gone || o.d < p.d - 14) { root.remove(o.model); return false; }
+    if (o.gone || o.d < p.d - 14) { root.remove(o.model); if (kind === 'boxes' && !o.broken) drop(o.model); return false; }
     return true;
   });
 }
@@ -443,13 +382,11 @@ export function update(dt) {
 function fly(dt) {
   const L = course;
   for (const k of ['safe', 'magnet', 'star', 'turbo', 'ballWait']) p[k] = Math.max(0, p[k] - dt);
-  if (p.regrowIn > 0 && (p.regrowIn -= dt) <= 0) {
-    p.regrow--; p.shields = Math.min(MAX_SHIELDS, p.shields + 1);
-    play('power'); toast('Your dragon shield grew back!', 'good');
-  }
+  p.roll = Math.max(0, p.roll - dt); p.rollWait = Math.max(0, p.rollWait - dt);
+  if (jet.magnet && !p.riding) p.magnet = Math.max(p.magnet, 0.001);
 
   // speed
-  const canHover = jet.id === 'ice' && !p.riding;
+  const canHover = jet.button === 'hover' && !p.riding;
   if (canHover && input.hover && p.fuel > 0.02 && !(p.hoverLock && !p.hovering)) { p.hovering = true; p.fuel = Math.max(0, p.fuel - dt / 4); if (p.fuel <= 0.02) p.hoverLock = true; }
   else { p.hovering = false; p.fuel = Math.min(1, p.fuel + dt / 9); if (p.fuel > 0.25) p.hoverLock = false; }
   const wasTurbo = p.wasTurbo;
@@ -462,15 +399,16 @@ function fly(dt) {
 
   // steering
   const ix = input.x, iy = input.y;
-  const quick = 1 + L.index * 0.07, grip = 1 - Math.exp(-dt * 9);
-  p.vx += (ix * 22 * quick - p.vx) * grip;
-  p.vy += (iy * 18 * quick - p.vy) * grip;
-  const floor = jet.id === 'water' && !p.riding && !p.lane ? BOUNDS.dive : BOUNDS.yMin;
+  const [sx, sy, answer] = p.riding ? RIDE_STEER : jet.steer;
+  const quick = 1 + L.index * 0.05, grip = 1 - Math.exp(-dt * answer);
+  p.vx += (ix * sx * quick - p.vx) * grip;
+  p.vy += (iy * sy * quick - p.vy) * grip;
+  const floor = jet.dive && !p.riding ? BOUNDS.dive : BOUNDS.yMin;
   const oldY = p.y;
   // Take a shortcut by being on its side of the creek when it opens.
   if (!p.lane) {
     const s = L.shortcuts.find((q) => before < q.from + q.ramp * 0.3 && p.d >= q.from + q.ramp * 0.3);
-    if (s && p.x * s.side > 6 && p.y > 0) { p.lane = s; toast('You found the path!', 'good'); play('power'); }
+    if (s && p.x * s.side > 6) { p.lane = s; toast('You found the path!', 'good'); play('power'); }
   } else if (p.d >= p.lane.to) p.lane = null;
   if (p.lane) {
     const c = sideCreek(p.lane, p.d);
@@ -494,7 +432,7 @@ function fly(dt) {
 
   // creatures keep flying ahead of you, but slower than you
   const drift = Math.min(p.speed, L.speed);
-  spawn('creatures', 170, (c) => { const m = M.makeCreature(CREATURES[c.id], false); m.rotation.y = Math.PI; return m; });
+  spawn('creatures', 170, (c) => { const m = M.makeCreature(CREATURES[c.id], 0); m.rotation.y = Math.PI; return m; });
   for (const c of live.creatures) {
     if (c.taken) c.d += p.speed * dt; else c.d += drift * 0.45 * dt;
     const at = L.path(c.d);
@@ -523,7 +461,7 @@ function fly(dt) {
   }
 
   // power-ups
-  spawn('powers', 220, (o) => M.makePower(o.type));
+  spawn('powers', 220, (o) => M.makePower(o.type, POWERS[o.type].color));
   for (const o of live.powers) {
     if (!o.gone && Math.abs(o.d - p.d) < 2.2 + p.speed * dt && Math.hypot(o.x - p.x, o.y - p.y) < 2.6) { o.gone = true; getPower(o.type); }
   }
@@ -571,12 +509,13 @@ function updateBalls(dt) {
 }
 
 // ---- The enemy plane ----
+const boltGeo = new THREE.IcosahedronGeometry(1, 2);
 function updateRival(dt) {
   const progress = p.d / course.length;
   if (!rival && progress > 0.18 && progress < 0.25) {
     const strong = CREATURES.filter((c) => c.level === course.index)[course.index + 2];
-    const model = M.makeJet({ id: 'rival', body: '#26262e', trim: '#ff2e4d', color: '#ff2e4d' });
-    const buddy = M.makeCreature(strong, isEvolved(theme.rival));
+    const model = M.makeJet({ id: 'enemy' });
+    const buddy = M.makeCreature(strong, formOf(theme.rival));
     buddy.scale.setScalar(0.8);
     root.add(model, buddy);
     rival = { model, buddy, hp: 3, rel: 130, t: 0, wait: 3, x: 0, y: 9, level: theme.rival };
@@ -596,12 +535,12 @@ function updateRival(dt) {
     if (!leave && r.rel < 60 && (r.wait -= dt) <= 0) {
       if (mine) {
         r.wait = 2.6;
-        const m = new THREE.Mesh(M.GEO.gem, M.mat(jet.color, { glow: 0.9 })); m.scale.setScalar(0.4);
+        const m = new THREE.Mesh(boltGeo, M.glowMat(jet.color, 2.6)); m.scale.set(0.3, 0.3, 0.9);
         root.add(m); live.bolts.push({ model: m, t: 0, x: partnerModel.position.x, y: partnerModel.position.y });
         play('zap');
         // Its creature only fights back if it is stronger than yours.
         if (r.level > mine) {
-          const s = new THREE.Mesh(M.GEO.rock, M.mat('#ff2e4d', { glow: 1 })); s.scale.setScalar(0.7);
+          const s = new THREE.Mesh(boltGeo, M.glowMat('#ff2e4d', 2.4)); s.scale.setScalar(0.7);
           root.add(s); live.shots.push({ model: s, rel: r.rel, from: r.rel, sx: r.x, sy: r.y, tx: p.x, ty: Math.max(p.y, 1.5) });
         }
       } else r.wait = 1;
@@ -617,7 +556,7 @@ function cleanShots(dt) {
     if (b.t < 1) return true;
     root.remove(b.model);
     if (rival.hp > 0) {
-      rival.hp -= isEvolved(save.owned[save.partner]) ? 2 : 1;
+      rival.hp -= formOf(save.owned[save.partner]) + 1;
       burst(rival.x, rival.y, p.d + rival.rel, jet.color, 16, 10);
       if (rival.hp <= 0) {
         const n = p.star > 0 ? 100 : 50;
@@ -643,6 +582,7 @@ function cleanShots(dt) {
 export function draw(dt) {
   const menu = game.mode === 'menu';
   const z = -p.d;
+  watchSpeed(dt * 1000);
   p.bank += (-p.vx * 0.035 - p.bank) * Math.min(1, dt * 10);
   p.tilt += (p.vy * 0.022 - p.tilt) * Math.min(1, dt * 10);
   const blink = p.safe > 0 && p.d > 5 && game.mode === 'fly' && Math.floor(time * 14) % 2 === 0;
@@ -651,41 +591,44 @@ export function draw(dt) {
     const bob = Math.sin(time * 1.4) * 0.35;
     jetModel.position.set(0, 7 + bob, z);
     jetModel.rotation.set(0.04, 0, Math.sin(time * 0.9) * 0.14);
-    if (partnerModel) { partnerModel.position.set(3.6, 7.2 - bob, z + 1); partnerModel.rotation.set(0, 0, 0); }
+    if (partnerModel) { partnerModel.position.set(-3.8, 7.3 - bob, z + 1.6); partnerModel.scale.setScalar(0.8); partnerModel.rotation.set(0, 0, 0); }
     p.d += dt * 16;
   } else if (game.mode === 'fly' || game.mode === 'won' || game.mode === 'paused') {
     jetModel.position.set(p.x, p.y, z);
-    jetModel.rotation.set(p.tilt, p.bank * 0.25, p.bank);
-    jetModel.visible = !p.riding && !blink;
+    const spin = p.roll > 0 ? p.rollDir * (1 - p.roll / 0.75) * Math.PI * 2 : 0;
+    jetModel.rotation.set(p.tilt, p.bank * 0.25, p.bank + spin);
+    jetModel.visible = !p.riding && (!blink || p.roll > 0);
+    twinModel.visible = p.twin && !p.riding;
+    if (p.twin) { twinModel.position.set(p.x + (p.x > 0 ? -3.4 : 3.4), p.y + 0.5 + Math.sin(time * 4) * 0.15, z + 1.4); twinModel.rotation.copy(jetModel.rotation); twinModel.scale.setScalar(0.8); }
     if (partnerModel) {
       const m = partnerModel;
       if (p.riding) { m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05); m.visible = !blink; }
       else {
         const side = p.x > 4 ? -1 : p.x < -4 ? 1 : (p.side || 1); p.side = side;
         const k = 1 - Math.exp(-dt * 5);
-        m.position.x += (p.x + side * 3.6 - m.position.x) * k;
-        m.position.y += (Math.max(p.y, 1.5) + 0.6 + Math.sin(time * 3) * 0.2 - m.position.y) * k;
-        m.position.z = z + 1.2; m.scale.setScalar(0.62); m.rotation.set(p.tilt * 0.6, 0, p.bank * 0.7);
+        m.position.x += (p.x + side * 3 - m.position.x) * k;
+        m.position.y += (p.y + 1.5 + Math.sin(time * 3) * 0.2 - m.position.y) * k;
+        m.position.z = z - 3; m.scale.setScalar(0.6); m.rotation.set(p.tilt * 0.6, 0, p.bank * 0.7);
       }
     }
   }
   if (!menu) drawFriends(dt);
   if (partnerModel) M.flap(partnerModel, time, 9);
-  jetModel.userData.flames.forEach((f) => f.scale.set(0.4, (p.turbo > 0 ? 2.8 : 1) + Math.random() * 0.4, 0.4));
-  if (jetModel.userData.prop) jetModel.userData.prop.rotation.z += dt * 30;
-  if (jetModel.userData.rotor) jetModel.userData.rotor.rotation.y += dt * (p.hovering ? 34 : 14);
+  M.runJet(jetModel, time, dt, p.turbo > 0, p.hovering);
+  if (p.twin) M.runJet(twinModel, time, dt, p.turbo > 0, false);
 
   // live things
   for (const b of live.boxes) { b.model.position.set(b.x, b.y, -b.d); if (b.kind === 'rock') b.model.rotation.y += b.spin * dt * 0.6; }
   for (const c of live.creatures) {
     c.model.position.set(c.x, c.y, -c.d);
+    c.model.visible = c.taken || c.d > p.d - 1.5; // don't block the view once you've passed it
     M.flap(c.model, time + c.phase, 11);
     c.model.rotation.z = Math.sin(time * 2.2 + c.phase) * 0.12;
     c.model.scale.setScalar(c.taken ? Math.max(0.3, c.model.scale.x - dt * 2.4) : 1.25);
   }
   for (const b of live.birds) { b.model.position.set(b.nx ?? b.x, b.ny ?? b.y, -b.d); M.flap(b.model, time + b.t, 12, 0.7); }
   for (const o of live.powers) { o.model.position.set(o.x, o.y + Math.sin(time * 2.5 + o.d) * 0.25, -o.d); o.model.rotation.y = o.type === 'star' || o.type === 'magnet' ? Math.sin(time * 2 + o.d) * 0.7 : time * 2 + o.d; }
-  tintMat.emissiveIntensity = 0.55 + Math.sin(time * 16) * 0.25;
+  tintMat.emissiveIntensity = 0.75 + Math.sin(time * 16) * 0.35;
   if (rival?.model && !rival.done) {
     const r = rival;
     r.model.position.set(r.x, r.y, z - r.rel);
@@ -695,9 +638,9 @@ export function draw(dt) {
   if (portal) { portal.children[0].rotation.z += dt; portal.userData.disc.material.uniforms.t.value = time; }
 
   let n = 0;
-  if (!menu) for (let i = next.coins; i < course.coins.length && n < 160; i++) {
+  if (!menu) for (let i = next.coins; i < course.coins.length && n < 240; i++) {
     const c = course.coins[i];
-    if (c.d > p.d + 230) break;
+    if (c.d > p.d + 200) break;
     if (c.taken) continue;
     tmp.position.set(c.x, c.y, -c.d); tmp.rotation.set(0, time * 3 + c.d * 0.08, 0); tmp.scale.setScalar(1); tmp.updateMatrix();
     coinMesh.setMatrixAt(n++, tmp.matrix);
@@ -713,41 +656,16 @@ export function draw(dt) {
 
   const out = game.mode === 'out';
   shadow.visible = !menu && !out && p.y > 0.3;
-  shadow.position.set(p.x, 0.12, z); shadow.scale.setScalar(clamp(1.35 - p.y * 0.04, 0.6, 1.4));
-  bubble.visible = !out && p.shields > 0; bubble2.visible = !out && p.shields > 1;
-  bubble.position.set(p.x, menu ? 7 : p.y, z); bubble2.position.copy(bubble.position);
-  bubble.scale.set(2.9, 1.7, 3); bubble2.scale.set(3.3, 2, 3.4); bubble2.rotation.y = time;
-
-  // scenery follows along
-  const mid = menu ? z : z - 280;
-  water.position.set(0, 0, mid); bed.position.z = mid; sea.position.z = mid; sea.visible = theme.prop === 'island' && camera.position.y > 0.2; banks.forEach((b) => { b.position.z = mid; });
-  waterTex.offset.y = (-mid / 12) % 1;
-  const first = Math.floor((p.d - 20) / 9), lastSlot = Math.floor((p.d + VIEW + 10) / 9);
-  for (const [k, m] of props) if (k < first * 2 || k > lastSlot * 2 + 1) { scene.remove(m); props.delete(k); }
-  for (let s = first; s <= lastSlot; s++) for (const side of [0, 1]) {
-    const k = s * 2 + side;
-    if (props.has(k)) continue;
-    const h = Math.abs(Math.sin(k * 127.1) * 43758.5) % 1, h2 = Math.abs(Math.sin(k * 311.7) * 9871.3) % 1, dir = side ? 1 : -1;
-    const m = propPool[Math.floor(h * propPool.length)].clone();
-    const cut = course.shortcuts.find((q) => q.side === dir && s * 9 > q.from - 6 && s * 9 < q.to + 6);
-    let x = 22 + h2 * h2 * (theme.prop === 'island' ? 38 : 60);
-    if (cut) { // keep the side creek clear, with a few things on the strip of land in between
-      const c = Math.abs(sideCreek(cut, s * 9));
-      x = c > 33 && h < 0.35 ? 22 : c + 14 + h2 * (theme.prop === 'island' ? 8 : 40);
-      if (x === 22) m.scale.multiplyScalar(0.55);
-    }
-    m.position.set(dir * x, 0.4, -s * 9);
-    m.rotation.y = h * 6;
-    scene.add(m); props.set(k, m);
-  }
+  shadow.position.set(p.x, 0.16, z); shadow.scale.setScalar(clamp(1.35 - p.y * 0.04, 0.6, 1.4));
+  bubbles.forEach((b, i) => { b.visible = !out && p.shields > i; b.position.copy(p.riding ? partnerModel.position : jetModel.position); });
 
   // camera
   shake = Math.max(0, shake - dt * 2.4);
   if (menu) {
     const wide = camera.aspect > 1;
     const a = Math.sin(time * 0.22) * 0.35 + 0.6;
-    camera.position.set(Math.sin(a) * 9, 8.8, z - Math.cos(a) * 9);
-    camera.lookAt(wide ? 0.6 : 1, wide ? 6.6 : 6.4, z);
+    camera.position.set(Math.sin(a) * 6.6, 8.3, z - Math.cos(a) * 6.6);
+    camera.lookAt(wide ? 0.4 : 0.6, wide ? 6 : 5.6, z);
   } else {
     const back = p.turbo > 0 ? 13.5 : 11;
     p.back = (p.back || 11) + (back - (p.back || 11)) * Math.min(1, dt * 4);
@@ -755,16 +673,11 @@ export function draw(dt) {
     const mid0 = p.lane ? sideCreek(p.lane, p.d) : 0;
     const camX = mid0 + (p.x - mid0) * 0.82;
     p.camX = (p.camX ?? camX) + (camX - (p.camX ?? camX)) * (1 - Math.exp(-dt * 12));
-    camera.position.set(p.camX + (Math.random() - 0.5) * wob, p.y * 0.86 + (p.y < 0 ? 1.6 : 3.1) + (Math.random() - 0.5) * wob, z + p.back);
+    camera.position.set(p.camX + (Math.random() - 0.5) * wob, p.y * 0.86 + 3.1 - Math.min(1, Math.max(0, (1.2 - p.y) / 2.4)) * 1.9 + (Math.random() - 0.5) * wob, z + p.back);
     camera.lookAt(p.camX + (p.x - p.camX) * 0.4, p.y * 0.9 + 0.7, z - 16);
   }
-  sky.position.copy(camera.position); stars.position.copy(camera.position);
-  const under = camera.position.y < 0.2;
-  scene.fog.color.copy(under ? waterFog : fogColor);
-  scene.fog.near = under ? 8 : 90; scene.fog.far = under ? 95 : VIEW;
-  sky.visible = !under; stars.visible = !under && !!theme.night;
-  renderer.setClearColor(under ? waterFog : fogColor);
-  renderer.render(scene, camera);
+  moveWorld(p.d, time, { x: menu ? 0 : p.camX });
+  render();
 }
 
 // What the screen needs to show.
