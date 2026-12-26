@@ -16,10 +16,13 @@ export function resetSave() {
   Object.assign(save, fresh(), { muted, friends, names });
   store();
 }
-// Adds a creature you caught or bought. A second one of the same kind makes yours stronger.
-export function addCreature(id) {
-  const isNew = !(id in save.owned);
-  save.owned[id] = isNew ? wildLevel(CREATURES[id].level) : Math.min(100, save.owned[id] + 1);
+// The store is the only place to get creatures.
+export function buyCreature(id) {
+  save.owned[id] = wildLevel(CREATURES[id].level);
   if (save.partner === null) save.partner = id;
-  return isNew;
+}
+// Every creature you own, in the order you will ride them: your partner first, then the strongest.
+export function team() {
+  const ids = Object.keys(save.owned).map(Number).sort((a, b) => save.owned[b] - save.owned[a] || a - b);
+  return save.partner in save.owned ? [save.partner, ...ids.filter((id) => id !== save.partner)] : ids;
 }

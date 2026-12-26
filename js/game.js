@@ -1,9 +1,9 @@
 // The flying part: steering, obstacles, catching, power-ups and crashing.
 import * as THREE from '../vendor/three.min.js';
-import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, RIDE_STEER, DOUBLES } from './data.js';
+import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, CATCH_COINS, RIDE_STEER, DOUBLES } from './data.js';
 import { CREATURES, formOf, creatureName, crashesFor } from './creatures.js';
 import { buildLevel, birdOffset, catchRange, sideCreek, SIDE_HALF, BOUNDS } from './level.js';
-import { save, store, addCreature } from './save.js';
+import { save, store, team } from './save.js';
 import { play, engineSound } from './sound.js';
 import { initWorld, setWorld, moveWorld, render, watchSpeed, VIEW } from './world.js';
 import * as M from './models.js';
@@ -92,12 +92,9 @@ function setup(index) {
     x: 0, y: 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
     shields: jet.shields || 0, chances: jet.chances || 1, doubles: jet.button === 'double' ? DOUBLES : 0, twin: false,
     roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
-    riding: false, hp: 0, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
+    riding: false, hp: 0, team: team(), rider: null, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
   };
-  if (save.partner !== null) {
-    partnerModel = M.makeCreature(CREATURES[save.partner], formOf(save.owned[save.partner]));
-    root.add(partnerModel);
-  }
+  if (p.team.length) showCreature(p.team[0]);
 }
 
 // Pretend friends. They fly behind you in the same jet as yours, going where you went, and nothing hurts them.
@@ -141,6 +138,15 @@ export function usePower() {
     else if (p.doubles <= 0) { toast('No doubles left', 'dull'); play('no'); }
     else { p.doubles--; p.twin = true; burst(p.x + 2, p.y, p.d, '#ff7a12', 26, 10); play('power'); toast('Two jets!', 'good'); }
   }
+}
+
+// The creature flying next to you, or the one you are riding.
+function showCreature(id) {
+  if (partnerModel) root.remove(partnerModel);
+  partnerModel = M.makeCreature(CREATURES[id], formOf(save.owned[id]));
+  partnerModel.position.set(p.x, p.y, -p.d);
+  root.add(partnerModel);
+  p.rider = id;
 }
 
 export function showMenu(index) {
@@ -244,14 +250,11 @@ function finishThrow(b) {
   burst(c.x, c.y, c.d, jet.color, 26, 12);
   burst(c.x, c.y, c.d, '#ffffff', 10, 8);
   play('catch');
-  const isNew = addCreature(c.id);
   p.caught++;
   if (!save.caught.includes(c.id)) save.caught.push(c.id);
-  toast(isNew ? `New! You caught ${kind.name}!` : `${creatureName(kind, save.owned[c.id])} grew to level ${save.owned[c.id]}`, 'good');
-  if (!partnerModel) {
-    partnerModel = M.makeCreature(kind, formOf(save.owned[c.id]));
-    root.add(partnerModel);
-  }
+  const n = p.star > 0 ? CATCH_COINS * 2 : CATCH_COINS;
+  save.coins += n; p.coins += n;
+  toast(`You caught ${kind.names[0]}! +${n} coins`, 'good');
   const here = CREATURES.filter((k) => k.level === course.index);
   if (!save.bonus.includes(course.index) && here.every((k) => save.caught.includes(k.id))) {
     save.bonus.push(course.index);
@@ -290,19 +293,22 @@ function crash() {
   play('crash');
   burst(p.x, p.y, p.d, '#ff8a1f', 40, 16, 0.5);
   burst(p.x, p.y, p.d, '#3a3a4a', 20, 12, 0.6);
-  if (!p.riding && save.partner !== null) {
-    const lvl = save.owned[save.partner];
+  if (p.riding && --p.hp > 0) {
+    p.safe = 2.2;
+    toast(`${creatureName(CREATURES[p.rider], save.owned[p.rider])} has ${p.hp === 1 ? 'one chance' : `${p.hp} chances`} left!`, 'bad');
+    return true;
+  }
+  // Every creature is one more life. They only crash, and they are all back for the next flight.
+  if (p.team.length) {
+    const id = p.team.shift(), lvl = save.owned[id];
+    showCreature(id);
     p.riding = true;
     p.hp = crashesFor(lvl);
     p.safe = 2.5;
     p.y = Math.max(p.y, BOUNDS.yMin + 1);
     jetModel.visible = false;
-    toast(`Jump! You're riding ${creatureName(CREATURES[save.partner], lvl)}!`, 'good');
+    toast(`Jump! You're riding ${creatureName(CREATURES[id], lvl)}!`, 'good');
     return true;
-  }
-  if (p.riding) {
-    p.hp--;
-    if (p.hp > 0) { p.safe = 2.2; toast(p.hp === 1 ? 'Last chance!' : `${p.hp} chances left!`, 'bad'); return true; }
   }
   const change = jet.id === 'wood' ? 5 : -Math.min(1, save.coins);
   save.coins += change;
@@ -531,7 +537,7 @@ function updateRival(dt) {
     r.y = r.hp <= 0 ? r.y - dt * 14 : at.y + 1 + Math.sin(r.t * 1.7) * 0.6;
     if (r.hp <= 0) { r.model.rotation.z += dt * 9; if (Math.random() < 0.5) burst(r.x, r.y, p.d + r.rel, '#ff8a1f', 2, 5); }
     if (leave && (r.rel > 200 || r.y < -4)) { root.remove(r.model, r.buddy); rival = { done: true }; return cleanShots(dt); }
-    const mine = save.partner === null ? 0 : save.owned[save.partner];
+    const mine = p.rider === null ? 0 : save.owned[p.rider];
     if (!leave && r.rel < 60 && (r.wait -= dt) <= 0) {
       if (mine) {
         r.wait = 2.6;
@@ -556,7 +562,7 @@ function cleanShots(dt) {
     if (b.t < 1) return true;
     root.remove(b.model);
     if (rival.hp > 0) {
-      rival.hp -= formOf(save.owned[save.partner]) + 1;
+      rival.hp -= formOf(save.owned[p.rider]) + 1;
       burst(rival.x, rival.y, p.d + rival.rel, jet.color, 16, 10);
       if (rival.hp <= 0) {
         const n = p.star > 0 ? 100 : 50;

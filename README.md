@@ -30,6 +30,8 @@ Each level has a main creek full of obstacles and two quieter paths. Follow the 
 | Magic | 30,000 | Goes under water, coins fly to it |
 | Dragon | 50,000 | Triple shield |
 
+Creatures come from the Creature Store, and each one you own is an extra life. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. Catching creatures while you fly earns 10 coins each, and 1,000 for catching every kind in a level.
+
 Creatures have four forms. They evolve at levels 25, 50 and 75.
 
 ## Changing the game

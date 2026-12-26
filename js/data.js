@@ -30,7 +30,8 @@ export const POWERS = {
   shield: { name: 'Shield', seconds: 0, count: 10, color: '#5ff2ff' },
 };
 export const MAX_SHIELDS = 3;
-export const LEVEL_BONUS = 1000;
+export const LEVEL_BONUS = 1000; // for catching every kind of creature in a level
+export const CATCH_COINS = 10;   // for each creature you hit with the ball
 
 // Three landscapes that come round twice. The second time there is more in the way.
 const JUNGLE = { prop: 'jungle', ground: '#3f8f45', water: '#2ba6a0', wall: '#7a5a3c', trim: '#a6e05a' };

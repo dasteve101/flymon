@@ -1,9 +1,9 @@
 // Screens, buttons and keys.
 import { JETS, LEVELS, POWERS, LEVEL_BONUS } from './data.js';
-import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor, wildLevel } from './creatures.js';
+import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
-import { save, store, resetSave } from './save.js';
+import { save, store, resetSave, buyCreature } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { initGame, game, input, update, draw, status, startLevel, showMenu, refreshMenu, throwBall, usePower } from './game.js';
@@ -94,7 +94,7 @@ function drawShop() {
           className: `tile${owned ? ' owned' : ''}${save.partner === c.id ? ' partner' : ''}`, pressed: chosen === c.id,
           onclick: () => { play('click'); chosen = c.id; drawShop(); },
         }, el('img', { src: creaturePic(c, owned ? formOf(lvl) : 0), alt: '' }), creatureName(c, lvl ?? 0),
-        el('span', { className: 'sub', textContent: owned ? (save.partner === c.id ? `Level ${lvl}, with you` : `Level ${lvl}`) : `${nf.format(c.price)} coins` }));
+        el('span', { className: 'sub', textContent: owned ? (save.partner === c.id ? `Level ${lvl}, goes first` : `Level ${lvl}`) : `${nf.format(c.price)} coins` }));
       })),
     ];
   }));
@@ -106,12 +106,10 @@ function drawDetail() {
   const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, form = owned ? formOf(lvl) : 0;
   const kids = [el('img', { src: creaturePic(c, form), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
   if (!owned) {
-    const any = Object.keys(save.owned).length > 0;
-    kids.push(el('p', { textContent: `Lives in level ${c.level + 1}, ${LEVELS[c.level].name}. You can catch it there for free, or buy it here.` }));
-    if (!any) kids.push(el('p', { textContent: 'Catch your first creature to open the store.' }));
+    kids.push(el('p', { textContent: `From level ${c.level + 1}, ${LEVELS[c.level].name}. Every creature you own is one more life when you crash.` }));
     kids.push(el('button', {
-      className: 'act gold', disabled: !any || save.coins < c.price, textContent: `Buy for ${nf.format(c.price)} coins`,
-      onclick: () => { save.coins -= c.price; save.owned[c.id] = wildLevel(c.level); store(); play('catch'); drawShop(); showCoins(); },
+      className: 'act gold', disabled: save.coins < c.price, textContent: `Buy for ${nf.format(c.price)} coins`,
+      onclick: () => { save.coins -= c.price; buyCreature(c.id); store(); play('catch'); drawShop(); showCoins(); },
     }));
   } else {
     const bar = el('div', { className: 'bar' }, el('div'));
@@ -133,7 +131,7 @@ function drawDetail() {
     };
     kids.push(lvl >= MAX_LEVEL ? feed(1) : el('div', { className: 'row' }, feed(1), feed(10)));
     kids.push(el('button', {
-      className: 'act quiet', disabled: save.partner === c.id, textContent: save.partner === c.id ? 'Flying with you' : 'Fly with me',
+      className: 'act quiet', disabled: save.partner === c.id, textContent: save.partner === c.id ? 'You ride this one first' : 'Ride this one first',
       onclick: () => { save.partner = c.id; store(); play('click'); drawShop(); },
     }));
   }
@@ -198,7 +196,8 @@ function drawHud() {
   put('coins', save.coins, (v) => { $('hudCoins').lastElementChild.textContent = nf.format(v); });
   put('double', p.star > 0, (v) => $('hudCoins').classList.toggle('double', v));
   put('shields', p.shields, (v) => $('shields').replaceChildren(...Array.from({ length: v }, () => el('i'))));
-  put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? `Riding: ${v} chances` : 'Riding: last chance!'; });
+  put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? `Riding: ${v} chances` : 'Riding: 1 chance'; });
+  put('team', p.team.length, (v) => { $('team').textContent = `${v} creature${v === 1 ? '' : 's'} left`; });
   put('lives', !p.riding && jet.chances ? p.chances : -1, (v) => { $('lives').hidden = v < 0; $('lives').textContent = v > 1 ? `${v} chances` : 'Last chance!'; });
   const kind = p.riding ? '' : jet.button || '';
   put('power', `${kind}${p.doubles}${p.twin}${p.rollWait > 0}`, () => {
