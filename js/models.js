@@ -365,28 +365,37 @@ export function makeCreature(c, form) {
 }
 
 // ---- The person who rides the creatures ----
-// Sits at 0,0,0 facing forwards. The jacket matches the colour of your jet.
+// Sits at 0,0,0 facing forwards. The sleeves match the colour of your jet.
 const personCache = {};
-const SKIN = '#c98d66', HAIR = '#2e1c12';
-export function makePerson(jacket) {
+const SKIN = '#ffcfae', HAIR = '#e9bd55', BROW = '#a67c33', SHIRT = '#f6f1e4';
+// How wide the body is at each height
+const TORSO = [[0.001, 0], [0.15, 0.01], [0.155, 0.1], [0.14, 0.18], [0.165, 0.32], [0.185, 0.43], [0.165, 0.51], [0.1, 0.565], [0.055, 0.585]];
+// A curved patch that sits just outside the shirt, for the picture. from: which way it faces
+function patch(from) {
+  const lo = 0.085, hi = 0.45, half = 1.3, at = (y) => { const i = TORSO.findIndex((t) => t[1] >= y), [r0, y0] = TORSO[i - 1], [r1, y1] = TORSO[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); };
+  const points = Array.from({ length: 13 }, (_, i) => { const y = lo + (hi - lo) * i / 12; return new THREE.Vector2(at(y) + 0.005, y); });
+  const g = new THREE.LatheGeometry(points, 24, from - half, half * 2);
+  g.scale(1.12, 1, 0.74);
+  return g;
+}
+const patches = [];
+export function makePerson(jacket, print) {
   const baked = (personCache[jacket] ||= (() => {
     const cloth = { uv: [6, 6] }, dark = shift(jacket, 0, -0.1, -0.16), jeans = '#2c4468';
     const body = new Kit(), head = new Kit();
-    // jacket: narrow waist, wide shoulders, flatter from front to back
-    const torso = new THREE.LatheGeometry([[0.001, 0], [0.15, 0.01], [0.155, 0.1], [0.14, 0.18], [0.165, 0.32], [0.185, 0.43], [0.165, 0.51], [0.1, 0.565], [0.055, 0.585]].map(([r, y]) => new THREE.Vector2(r, y)), 22);
-    body.add('skin', torso, jacket, [0, 0, 0], [1.12, 1, 0.74], [0, 0, 0], cloth);
-    body.add('skin', S.ring, dark, [0, 0.05, 0], [0.163, 0.112, 0.28], [PI / 2, 0, 0]);           // hem
+    // t-shirt: narrow waist, wide shoulders, flatter from front to back
+    const torso = new THREE.LatheGeometry(TORSO.map(([r, y]) => new THREE.Vector2(r, y)), 44);
+    body.add('skin', torso, SHIRT, [0, 0, 0], [1.12, 1, 0.74], [0, 0, 0], cloth);
+    body.add('skin', S.ring, shift(SHIRT, 0, 0, -0.08), [0, 0.05, 0], [0.163, 0.112, 0.28], [PI / 2, 0, 0]); // hem
     body.add('skin', S.fatRing, dark, [0, 0.575, 0.005], [0.075, 0.07, 0.11], [PI / 2 - 0.15, 0, 0]); // collar
-    body.add('smooth', S.box, '#f3efe4', [0, 0.3, 0.123], [0.27, 0.035, 0.012], [0.08, 0, 0]);      // stripe on the back
-    body.add('chrome', S.box, '#d9dde4', [0, 0.3, -0.124], [0.012, 0.4, 0.01]);                     // zip
-    body.add('skin', S.tube, SKIN, [0, 0.61, 0], [0.105, 0.13, 0.11]);
+    body.add('person', S.tube, SKIN, [0, 0.61, 0], [0.105, 0.13, 0.11]);
     for (const s of both) {
       body.add('skin', S.ball, jacket, [s * 0.185, 0.485, 0], [0.17, 0.16, 0.16], [0, 0, 0], cloth);
-      body.add('skin', bent([[s * 0.2, 0.48, 0], [s * 0.285, 0.3, -0.05], [s * 0.27, 0.215, -0.17]], 0.072, 0.056, 12), jacket, [0, 0, 0], 1, [0, 0, 0], cloth);
-      body.add('skin', bent([[s * 0.272, 0.22, -0.16], [s * 0.21, 0.18, -0.3], [s * 0.135, 0.165, -0.4]], 0.057, 0.043, 12), jacket, [0, 0, 0], 1, [0, 0, 0], cloth);
-      body.add('skin', S.ring, dark, [s * 0.143, 0.166, -0.39], [0.045, 0.045, 0.16], [0, s * 0.65, 0]);
-      body.add('skin', S.ball, SKIN, [s * 0.108, 0.162, -0.44], [0.075, 0.06, 0.1], [0, s * 0.6, 0]);
-      for (let i = 0; i < 4; i++) body.add('skin', S.limb, SKIN, [s * (0.128 - i * 0.022), 0.137, -0.478 - i * 0.004], [0.021, 0.026, 0.021], [0.9, 0, 0]);
+      body.add('skin', bent([[s * 0.2, 0.48, 0], [s * 0.255, 0.4, -0.018], [s * 0.281, 0.335, -0.037]], 0.079, 0.076, 10), jacket, [0, 0, 0], 1, [0, 0, 0], cloth); // short sleeves
+      body.add('person', bent([[s * 0.2, 0.48, 0], [s * 0.285, 0.3, -0.05], [s * 0.27, 0.215, -0.17]], 0.06, 0.05, 12), SKIN);
+      body.add('person', bent([[s * 0.272, 0.22, -0.16], [s * 0.21, 0.18, -0.3], [s * 0.118, 0.163, -0.425]], 0.051, 0.034, 12), SKIN);
+      body.add('person', S.ball, SKIN, [s * 0.108, 0.162, -0.44], [0.075, 0.06, 0.1], [0, s * 0.6, 0]);
+      for (let i = 0; i < 4; i++) body.add('person', S.limb, SKIN, [s * (0.128 - i * 0.022), 0.137, -0.478 - i * 0.004], [0.021, 0.026, 0.021], [0.9, 0, 0]);
       body.add('skin', S.ball, jeans, [s * 0.085, 0.03, 0.02], [0.2, 0.18, 0.23], [0, 0, 0], cloth);
       body.add('skin', bent([[s * 0.09, 0.03, 0], [s * 0.26, 0.045, -0.13], [s * 0.36, -0.01, -0.24]], 0.098, 0.076, 12), jeans, [0, 0, 0], 1, [0, 0, 0], cloth);
       body.add('skin', S.ball, jeans, [s * 0.365, -0.015, -0.245], 0.158, [0, 0, 0], cloth);
@@ -396,15 +405,15 @@ export function makePerson(jacket) {
       body.add('smooth', S.box, '#17120f', [s * 0.405, -0.505, -0.145], [0.105, 0.028, 0.235]);
     }
     // head
-    head.add('skin', S.ball, SKIN, [0, 0.13, 0], [0.205, 0.265, 0.235]);
-    head.add('skin', S.ball, SKIN, [0, 0.06, -0.03], [0.155, 0.15, 0.17]);
-    head.add('skin', S.ball, shift(SKIN, 0, 0, 0.02), [0, 0.105, -0.122], [0.036, 0.055, 0.05]);
-    head.add('skin', S.ball, '#a8584a', [0, 0.05, -0.108], [0.066, 0.018, 0.02]);
+    head.add('person', S.ball, SKIN, [0, 0.13, 0], [0.205, 0.265, 0.235]);
+    head.add('person', S.ball, SKIN, [0, 0.06, -0.03], [0.155, 0.15, 0.17]);
+    head.add('person', S.ball, shift(SKIN, 0, 0, 0.02), [0, 0.105, -0.122], [0.036, 0.055, 0.05]);
+    head.add('skin', S.ball, '#d5806f', [0, 0.05, -0.108], [0.066, 0.018, 0.02]);
     for (const s of both) {
-      head.add('skin', S.ball, SKIN, [s * 0.104, 0.115, 0.008], [0.028, 0.068, 0.046]);
+      head.add('person', S.ball, SKIN, [s * 0.104, 0.115, 0.008], [0.028, 0.068, 0.046]);
       head.add('eye', S.dot, '#ffffff', [s * 0.042, 0.138, -0.1], [0.042, 0.027, 0.026]);
       head.add('eye', S.dot, '#3a2415', [s * 0.041, 0.138, -0.111], [0.02, 0.022, 0.012]);
-      head.add('eye', S.limb, HAIR, [s * 0.043, 0.168, -0.106], [0.01, 0.036, 0.012], [0, 0, PI / 2 + s * 0.12]);
+      head.add('eye', S.limb, BROW, [s * 0.043, 0.168, -0.106], [0.01, 0.036, 0.012], [0, 0, PI / 2 + s * 0.12]);
     }
     // hair: a cap with lots of locks over it
     head.add('skin', S.ball, HAIR, [0, 0.163, 0.022], [0.226, 0.232, 0.236], [0, 0, 0], { uv: [8, 2] });
@@ -420,6 +429,7 @@ export function makePerson(jacket) {
   const g = assemble(baked[0]), head = assemble(baked[1]), scarf = assemble(baked[2]);
   head.position.set(0, 0.64, -0.012); scarf.position.set(0.03, 0.585, 0.07);
   g.add(head, scarf);
+  if (print) for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(patches[i] ||= patch(i * PI), print); m.receiveShadow = true; g.add(m); } // back and front
   g.userData.head = head; g.userData.scarf = scarf;
   g.scale.setScalar(1.45);
   return g;

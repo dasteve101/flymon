@@ -7,6 +7,7 @@ import { save, store, team } from './save.js';
 import { play, engineSound } from './sound.js';
 import { initWorld, setWorld, moveWorld, render, watchSpeed, VIEW } from './world.js';
 import * as M from './models.js';
+import { shirtPrint } from './shirt.js';
 
 const clamp = THREE.MathUtils.clamp;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -141,6 +142,7 @@ export function usePower() {
 
 // All your creatures fly with you as a flock, in the order you will ride them.
 function makeFlock() {
+  if (p.team.length) shirtPrint(); // get the rider's shirt ready before it is needed
   return p.team.map((id, i) => {
     const model = M.makeCreature(CREATURES[id], formOf(save.owned[id]));
     // only the first few get shadows and reflections, so a big flock still runs smoothly
@@ -329,7 +331,7 @@ function crash() {
     partnerModel = flock.shift().model; // the next one swoops in to carry you
     partnerModel.traverse((o) => { o.castShadow = o.isMesh; o.layers.set(0); });
     p.rider = id;
-    person = M.makePerson(jet.color);
+    person = M.makePerson(jet.color, shirtPrint());
     [person.userData.seat, person.position.z] = partnerModel.userData.seat;
     partnerModel.add(person);
     p.riding = true;

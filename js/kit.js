@@ -19,6 +19,7 @@ const MATS = {
   chrome: () => std({ roughness: 0.18, metalness: 1 }), smooth: () => std({ roughness: 0.35 }),
   glass: () => std({ roughness: 0.04, metalness: 0.9, transparent: true, opacity: 0.88 }),
   ice: () => std({ roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.82 }),
+  person: () => std({ roughness: 0.6 }),
   eye: () => std({ roughness: 0.08 }),
   glow: () => new THREE.MeshBasicMaterial({ vertexColors: true }),
   leaf: () => leafy('cluster'), frond: () => leafy('frond'), feather: () => leafy('feather'),
