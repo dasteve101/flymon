@@ -3,7 +3,7 @@ import { JETS, LEVELS, POWERS, LEVEL_BONUS, WILD_FROM } from './data.js';
 import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
-import { save, store, resetSave, buyCreature, buyJet, jetValue, sellJet, sellCreature, creatureValue } from './save.js';
+import { save, store, resetSave, buyCreature, buyJet, jetValue, sellJet, sellCreature, creatureValue, givenBack } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { powerOf, mixed } from './powers.js';
@@ -112,7 +112,7 @@ function drawDetail() {
   const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, form = owned ? formOf(lvl) : 0;
   const kids = [el('img', { src: creaturePic(c, form), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
   if (!owned) {
-    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}Every creature you own is one more life when you crash.` }), el('p', { className: 'power-line secret', textContent: 'Its power is a surprise. Buy it to find out!' }));
+    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}Every creature you own is one more life when you crash under the water.` }), el('p', { className: 'power-line secret', textContent: 'Its power is a surprise. Buy it to find out!' }));
     kids.push(el('button', {
       className: 'act gold', disabled: save.coins < c.price, textContent: `Buy for ${nf.format(c.price)} coins`,
       onclick: () => { save.coins -= c.price; buyCreature(c.id); store(); play('catch'); drawShop(); showCoins(); meet(c); },
@@ -130,7 +130,7 @@ function drawDetail() {
           save.coins -= cost; save.owned[c.id] = lvl + levels; store();
           const next = formOf(lvl + levels);
           play(next > form ? 'evolve' : 'power');
-          if (next > form) toast(`${c.names[form]} evolved into ${c.names[next]}!${powerOf(c, lvl).grows ? ' Its power grew!' : ''}`, 'good');
+          if (next > form) toast(`${c.names[form]} evolved into ${c.names[next]}! Its power grew!`, 'good');
           drawShop(); showCoins();
         },
       });
@@ -156,7 +156,7 @@ const powerLine = (w) => el('p', { className: 'power-line' }, el('b', { textCont
 function meet(c) {
   const lvl = save.owned[c.id], w = powerOf(c, lvl);
   panel(`You got ${creatureName(c, lvl)}!`, [el('img', { className: 'meet', src: creaturePic(c, formOf(lvl)), alt: '' }), 'Its power is', powerLine(w),
-    `It works when you ride it. Combine it with your jet and it works all the time.${w.grows ? ' It gets stronger each time it evolves.' : ''}`],
+    `It works when you ride it. Combine it with your jet and it works all the time. It gets stronger each time it evolves.`],
   [['Great!', () => { $('panel').hidden = true; }, '']]);
 }
 
@@ -198,7 +198,7 @@ const report = (r) => [
   `You got ${nf.format(r.coins)} coin${r.coins === 1 ? '' : 's'}${r.index < WILD_FROM ? '' : ` and caught ${r.caught} creature${r.caught === 1 ? '' : 's'}`}.`,
   ...(r.bonus ? [`Your powers gave you ${r.bonus} of those coins at the portal.`] : []),
 ];
-game.on.over = (r) => panel('Crashed!', [...report(r), ...(r.change > 0 ? [`Your wood shield gave you ${r.change} coins.`] : [])],
+game.on.over = (r) => panel('Crashed!', [...report(r), ...(r.change > 0 ? [`Your wood shield gave you ${r.change} coins.`] : []), ...(r.waiting ? ['Your creatures were under the water. Dive down there and they can save you!'] : [])],
   [['Try again', () => fly(r.index), ''], ['Home', goHome]]);
 game.on.won = (r) => {
   if (r.last) panel('You beat the game!', report(r), [['Fly it again', () => fly(r.index), ''], ['Home', goHome]]);
@@ -248,7 +248,8 @@ function drawHud() {
   put('shields', p.shields, (v) => $('shields').replaceChildren(...Array.from({ length: v }, () => el('i'))));
   put('hp', p.riding ? p.hp : -1, (v) => { $('rider').hidden = v < 0; $('rider').textContent = v > 1 ? `Riding: ${v} chances` : 'Riding: 1 chance'; });
   put('riderPower', riderPower?.name || '', (v) => { $('riderPower').hidden = !v; $('riderPower').textContent = v; });
-  put('team', p.team.length, (v) => { $('team').hidden = v === 0; $('team').textContent = `${v} creature${v === 1 ? '' : 's'} left`; });
+  const n = p.team.length, wet = p.y < 0;
+  put('team', `${n}${wet}`, () => { $('team').hidden = n === 0; $('team').classList.toggle('away', !wet); $('team').textContent = `${n} creature${n === 1 ? '' : 's'} ${wet ? 'with you' : 'under water'}`; });
   put('lives', !p.riding && p.mods.chances > 1 ? p.chances : -1, (v) => { $('lives').hidden = v < 0; $('lives').textContent = v > 1 ? `${v} chances` : 'Last chance!'; });
   const keys = powerKeys();
   put('power', `${keys}${p.doubles}${p.twin}${p.rollWait > 0}`, () => {
@@ -339,6 +340,10 @@ $('resetBtn').onclick = (e) => {
 
 initGame(view);
 go('home');
+if (givenBack.length) {
+  panel('Coins for you!', givenBack.map(([name, n]) => `The ${name} got cheaper, so you get ${nf.format(n)} coins back.`), [['Great!', () => { $('panel').hidden = true; }, '']]);
+  play('win');
+}
 let last = performance.now();
 renderLoop(last);
 function renderLoop(now) {

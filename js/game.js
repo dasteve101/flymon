@@ -94,7 +94,7 @@ function setup(index) {
   const picked = mixed(save), pairs = picked.creatures.map((id) => [CREATURES[id], save.owned[id]]);
   const mods = mix(picked.jets, pairs);
   p = {
-    mods, pairs, jetCrashCoins: mods.crashCoins, left: { smash: 0, birds: 0, block: 0 }, luck: 0, grow: 0, bonus: 0,
+    mods, pairs, jetCrashCoins: mods.crashCoins, left: { smash: 0, birds: 0, block: 0, rescue: 0 }, luck: 0, grow: 0, bonus: 0,
     x: 0, y: 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
     shields: 0, chances: mods.chances, doubles: mods.buttons.includes('double') ? DOUBLES : 0, twin: false,
     roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
@@ -152,7 +152,9 @@ export function usePower(kind = p.mods.buttons.find((b) => b !== 'hover')) {
   }
 }
 
-// All your creatures fly with you as a flock, in the order you will ride them.
+// All your creatures swim along under the water as a flock, in the order you will ride them.
+// They can only save you down there.
+const under = () => p.y < 0;
 function makeFlock() {
   if (p.team.length) shirtPrint(); // get the rider's shirt ready before it is needed
   return p.team.map((id, i) => {
@@ -160,7 +162,7 @@ function makeFlock() {
     // only the first few get shadows and reflections, so a big flock still runs smoothly
     if (i > 5) model.traverse((o) => { o.castShadow = false; o.layers.set(1); });
     root.add(model);
-    return { id, model, x: p.x + (i % 2 ? 5 : -5), y: p.y + 2, seed: i * 1.7 };
+    return { id, model, x: p.x + (i % 2 ? 5 : -5), y: -3, seed: i * 1.7 };
   });
 }
 function drawFlock(dt) {
@@ -168,7 +170,8 @@ function drawFlock(dt) {
   const mid = p.lane ? sideCreek(p.lane, p.d) : 0, room = p.lane ? 9 : 17;
   flock.forEach((f, i) => { // two groups, one on each side, so you can always see ahead
     const side = i % 2 ? 1 : -1, k = i >> 1, col = k % wide, row = Math.floor(k / wide);
-    const x = clamp(p.x + side * (3.3 + col * gap), mid - room, mid + room), y = Math.max(p.y + 1.1 + row * gap * 0.85 + (col % 2) * 0.35, 1.6 - (p.y < 0 ? 9 : 0));
+    const top = Math.min(-1.3, under() ? p.y + 1.1 : -1.8);
+    const x = clamp(p.x + side * (3.3 + col * gap), mid - room, mid + room), y = Math.max(-8.2, top - row * gap * 0.75 - (col % 2) * 0.35);
     const ease = 1 - Math.exp(-dt * (6 - Math.min(3, k * 0.25))), old = f.x;
     f.x += (x - f.x) * ease;
     f.y += (y + Math.sin(time * 2.6 + f.seed) * 0.22 - f.y) * ease;
@@ -178,7 +181,7 @@ function drawFlock(dt) {
     M.flap(f.model, time + f.seed, 9);
   });
 }
-const attacker = () => (p.riding ? p.rider : p.team[0] ?? null); // the creature that fights the enemy plane
+const attacker = () => (p.riding ? p.rider : under() ? p.team[0] ?? null : null); // the creature that fights the enemy plane
 
 export function showMenu(index) {
   setup(index);
@@ -354,8 +357,9 @@ function takeHit() {
     toast(`${creatureName(CREATURES[p.rider], save.owned[p.rider])} has ${p.hp === 1 ? 'one chance' : `${p.hp} chances`} left!`, 'bad');
     return true;
   }
-  // Every creature is one more life. They only crash, and they are all back for the next flight.
-  if (p.team.length) {
+  // Under the water every creature is one more life. They only crash, and they are all back for the next flight.
+  if (p.team.length && (under() || p.left.rescue > 0)) {
+    if (!under()) p.left.rescue--;
     const id = p.team.shift(), lvl = save.owned[id];
     if (partnerModel) root.remove(partnerModel);
     partnerModel = flock.shift().model; // the next one swoops in to carry you
@@ -371,7 +375,6 @@ function takeHit() {
     p.mods = mix([], [...p.pairs, ...own]);
     p.hp = crashesFor(lvl) + mine.chances - 1;
     gain(mine);
-    p.y = Math.max(p.y, BOUNDS.yMin + 1);
     jetModel.visible = false;
     toast(`Jump! You're riding ${creatureName(CREATURES[id], lvl)}!`, 'good');
     return true;
@@ -384,7 +387,7 @@ function takeHit() {
   jetModel.visible = false;
   if (partnerModel) partnerModel.visible = false;
   engineSound(0);
-  setTimeout(() => { if (game.mode === 'out') game.on.over?.({ change, coins: p.coins, caught: p.caught, index: course.index, percent, best }); }, 900);
+  setTimeout(() => { if (game.mode === 'out') game.on.over?.({ change, waiting: p.team.length, coins: p.coins, caught: p.caught, index: course.index, percent, best }); }, 900);
   return true;
 }
 
@@ -480,7 +483,7 @@ function fly(dt) {
   const quick = (1 + L.index * 0.05) * (1 + m.nimble), grip = 1 - Math.exp(-dt * answer);
   p.vx += (ix * sx * quick - p.vx) * grip;
   p.vy += (iy * sy * quick - p.vy) * grip;
-  const floor = m.dive ? BOUNDS.dive : BOUNDS.yMin;
+  const floor = BOUNDS.dive;
   const zip = p.roll > 0 ? p.zip * 24 * (p.roll / 0.75) : 0; // the Wooden Jet's roll shoots it sideways
   const oldY = p.y;
   // Take a shortcut by being on its side of the creek when it opens.

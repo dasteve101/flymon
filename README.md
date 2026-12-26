@@ -15,7 +15,7 @@ A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everythin
 
 Wild creatures only fly in levels 4, 5 and 6. You can't crash into them, only catch them. A creature turns the colour of your jet when it is exactly the right distance away. Throw then.
 
-Each level has a main creek full of obstacles and two quieter paths. Follow the glowing arrows to find them. The Water, Magic and Dragon Jets can also dive under the water.
+Each level has a main creek full of obstacles and two quieter paths. Follow the glowing arrows to find them. Every jet can also dive under the water.
 
 ## Jets
 
@@ -24,15 +24,15 @@ You fly one jet at a time. Choose it in the hangar before you take off. You can 
 | Jet | Coins | Power |
 |---|---|---|
 | Night | Free | None |
+| Water | 300 | 2 chances |
 | Air | 500 | Very accurate steering |
 | Wooden | 1,000 | Zip roll that shoots you sideways, and 5 coins when you crash out |
 | Fire | 3,000 | Makes a second jet, 5 times |
-| Water | 5,000 | Goes under water, 2 chances |
 | Ice | 20,000 | Stays still in the air |
-| Magic | 30,000 | Goes under water, coins fly to it |
+| Magic | 30,000 | Coins fly to it |
 | Dragon | 50,000 | Every other jet's power, and a triple shield |
 
-Creatures come from the Creature Store, and each one you own is an extra life. They all fly along with you. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
+Creatures come from the Creature Store, and each one you own is an extra life under the water. They swim along down there. When you crash under the water you jump onto the next one, until they have all crashed. Above the water you only have one chance, unless you have a power that helps. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
 
 Creatures have four forms. They evolve at levels 25, 50 and 75. You can sell a creature in the store and get back what you paid, plus every coin you spent on its levels.
 

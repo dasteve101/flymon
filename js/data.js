@@ -3,22 +3,22 @@
 // steer is [sideways speed, up and down speed, how quickly it answers].
 // button is the special power: roll, hover or double.
 // all: this jet has the powers of every jet.
-// was: an older price, so people who paid it get it back when they sell.
+// was: an older price, so people who paid it get the rest of their coins back.
 export const JETS = [
   { id: 'night', name: 'Night Jet', price: 0, color: '#3a4fd0', steer: [13, 10.4, 7],
     power: 'An old, rusty jet with no powers. Everybody starts here.' },
+  { id: 'water', name: 'Water Jet', price: 300, was: 5000, color: '#1f8bff', steer: [15, 12.3, 10], chances: 2,
+    power: 'Has 2 chances, even above the water.' },
   { id: 'air', name: 'Air Jet', price: 500, color: '#2fe6b4', steer: [20.2, 17.6, 24],
     power: 'Steers exactly where you want, with no drifting.' },
   { id: 'wood', name: 'Wooden Jet', price: 1000, color: '#c9803c', steer: [15, 12.3, 10], button: 'roll',
     power: 'Zip roll: hold A or D and press Q to roll and shoot sideways. Get 5 coins when you crash out.' },
   { id: 'fire', name: 'Fire Jet', price: 3000, was: 10000, color: '#ff7a12', steer: [16.2, 13.7, 12], button: 'double',
     power: 'Click Double to make a second jet. If one crashes, the other keeps going. Works 5 times.' },
-  { id: 'water', name: 'Water Jet', price: 5000, color: '#1f8bff', steer: [15, 12.3, 10], dive: true, chances: 2,
-    power: 'Flies in and out of the water, and has 2 chances.' },
   { id: 'ice', name: 'Ice Jet', price: 20000, color: '#b5ecff', steer: [15.6, 13, 12], button: 'hover',
     power: 'Hold E to stay still in the air, frozen like ice.' },
-  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], dive: true, magnet: true,
-    power: 'Flies in and out of the water, and coins always fly to it.' },
+  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], magnet: true,
+    power: 'Coins always fly to it.' },
   { id: 'dragon', name: 'Dragon Jet', price: 50000, color: '#ff2a2a', steer: [18.9, 16.2, 17], shields: 3, all: true,
     power: 'All the jets in one! It has every other jet\'s power, and starts with a triple shield.' },
 ];

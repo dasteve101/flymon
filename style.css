@@ -96,7 +96,7 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 44px); }
 .track { height: 14px; background: var(--ink); border-radius: 9px; padding: 3px; margin-top: 4px; } .track div { height: 100%; width: 0; background: var(--gold); border-radius: 6px; }
 .hud-caught, .rider { background: var(--ink); padding: 5px 14px; border-radius: 99px; font-size: 18px; }
 .hud-caught, .rider { white-space: nowrap; }
-.rider { font-family: var(--display); color: var(--good); }
+.rider { font-family: var(--display); color: var(--good); } .rider.away { color: var(--dim); }
 .small { background: var(--ink); padding: 6px 14px; font-size: 16px; }
 .shields { display: flex; gap: 6px; padding-left: 6px; } .shields i { width: 20px; height: 20px; background: #5ff2ff; border: 3px solid var(--ink); transform: rotate(45deg); }
 .timers { position: absolute; left: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 6px; width: 190px; font-size: 16px; }

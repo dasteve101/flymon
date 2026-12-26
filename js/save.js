@@ -1,4 +1,5 @@
 // Progress is kept in this browser only.
+import { JETS } from './data.js';
 import { CREATURES, FEED_COST, wildLevel } from './creatures.js';
 const KEY = 'flymon-v1';
 const fresh = () => ({ coins: 0, jets: ['night'], jet: 'night', paid: {}, owned: {}, caught: [], partner: null,
@@ -11,6 +12,15 @@ try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch 
 export function store() {
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window: play without saving */ }
 }
+// When a jet gets cheaper, everyone who paid more gets the rest of their coins back, once.
+export const givenBack = [];
+for (const j of JETS) {
+  if (!j.price || !save.jets.includes(j.id)) continue;
+  const extra = (save.paid[j.id] ?? j.was ?? j.price) - j.price;
+  save.paid[j.id] = j.price;
+  if (extra > 0) { save.coins += extra; givenBack.push([j.name, extra]); }
+}
+store();
 export function resetSave() {
   const { muted, friends, names } = save;
   Object.assign(save, fresh(), { muted, friends, names });
@@ -21,8 +31,8 @@ export function buyJet(jet) {
   save.jets.push(jet.id);
   save.paid[jet.id] = jet.price;
 }
-// What you paid for a jet. Jets bought before the game wrote this down cost the older price.
-export const jetValue = (jet) => save.paid[jet.id] ?? jet.was ?? jet.price;
+// What you paid for a jet.
+export const jetValue = (jet) => save.paid[jet.id] ?? jet.price;
 // Selling a jet gives back everything you paid. The free jet stays, so you always have one to fly.
 export function sellJet(jet) {
   if (!jet.price || !save.jets.includes(jet.id)) return false;

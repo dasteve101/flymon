@@ -9,7 +9,7 @@ const KINDS = {
   nimble: [[10, 15, 20, 25, 30], (v) => `You steer ${v}% faster.`, (m, v) => { m.nimble += v / 100; }],
   tiny: [[10, 15, 20, 25, 30], (v) => `You are ${v}% smaller, so you fit through gaps.`, (m, v) => { m.tiny += v / 100; }],
   calm: [[5, 8, 11, 14, 17], (v) => `The level goes ${v}% slower, so you have more time.`, (m, v) => { m.calm += v / 100; }],
-  dive: [[1, 1, 1, 1, 1], () => 'You can fly in and out of the water.', (m) => { m.dive = true; }],
+  rescue: [[1, 1, 2, 2, 3], (v) => `If you crash above the water, a creature still comes to save you. Works ${v === 1 ? 'once' : v === 2 ? 'twice' : `${v} times`}.`, (m, v) => { m.rescue += v; }],
   pull: [[5, 7, 9, 11, 13], (v, n) => `Coins near you fly to you. Pull strength ${n} of 5.`, (m, v) => { m.pull += v; }],
   fetch: [[5, 6, 7, 9, 11], (v, n) => `Power-ups near you fly to you. Pull strength ${n} of 5.`, (m, v) => { m.fetch += v; }],
   treasure: [[12, 10, 8, 6, 5], (v) => `One in every ${v} coins is worth 5.`, (m, v) => { m.treasure += 1 / v; }],
@@ -35,8 +35,8 @@ const KINDS = {
 const NAMES = [
   ['Tail Wind', 'nimble'], ['Leaf Shell', 'shield'], ['Honey Pull', 'pull'], ['Rock Breaker', 'smash'], ['Soft Landing', 'after'], ['Light as Fluff', 'tiny'], ['Bird Friend', 'birds'], ['Vine Grab', 'fetch'], ['Long Sunshine', 'star'],
   ['Sand Rocket', 'rocket'], ['Prickle Guard', 'block'], ['Plane Stinger', 'hunter'], ['Treasure Digger', 'treasure'], ['Mirage', 'chance'], ['Rattle Warning', 'sleepy'], ['Keep Rolling', 'turbo'], ['Gold Finder', 'finish'], ['Static Cling', 'magnet'],
-  ['Ice Wall', 'regrow'], ['Snow Nap', 'calm'], ['Frosty Birds', 'sleepy'], ['Warm Fur', 'after'], ['Sparkle Coins', 'treasure'], ['Deep Dive', 'dive'], ['Snow Wings', 'nimble'], ['Tusk Smash', 'smash'], ['Sea Swimmer', 'dive'],
-  ['Night Eyes', 'aim'], ['Thunder Zap', 'hunter'], ['Full Battery', 'turbo'], ['Lantern Light', 'star'], ['Tiny Paws', 'tiny'], ['Super Magnet', 'magnet'], ['Moon Dust', 'catch'], ['Pixel Grab', 'fetch'], ['Pond Jump', 'dive'],
+  ['Ice Wall', 'regrow'], ['Snow Nap', 'calm'], ['Frosty Birds', 'sleepy'], ['Warm Fur', 'after'], ['Sparkle Coins', 'treasure'], ['Deep Rescue', 'rescue'], ['Snow Wings', 'nimble'], ['Tusk Smash', 'smash'], ['Sea Rescue', 'rescue'],
+  ['Night Eyes', 'aim'], ['Thunder Zap', 'hunter'], ['Full Battery', 'turbo'], ['Lantern Light', 'star'], ['Tiny Paws', 'tiny'], ['Super Magnet', 'magnet'], ['Moon Dust', 'catch'], ['Pixel Grab', 'fetch'], ['Pond Rescue', 'rescue'],
   ['Rise Again', 'chance'], ['Fire Start', 'rocket'], ['Lava Crash', 'smash'], ['Smoke Screen', 'block'], ['Good Nose', 'pull'], ['Hot Treasure', 'finish'], ['Sun Talons', 'catch'], ['Coal Armour', 'shield'], ['Flare Coins', 'treasure'],
   ['Comet Tail', 'turbo'], ['Starlight', 'star'], ['Moon Calm', 'calm'], ['Space Pull', 'pull'], ['Orbit Shield', 'regrow'], ['Crown Jewels', 'finish'], ['Black Hole', 'fetch'], ['Space Fetch', 'aim'], ['Shadow Shell', 'birds'], ['Rainbow Wings', 'nimble'],
 ];
@@ -44,11 +44,11 @@ const NAMES = [
 // The power of a creature at a level. It gets stronger each time it evolves, and creatures from levels 4 to 6 start stronger.
 export function powerOf(c, lvl) {
   const [name, kind] = NAMES[c.id], [sizes, say, add] = KINDS[kind], n = formOf(lvl) + (c.level >= 3 ? 2 : 1), v = sizes[n - 1];
-  return { name, kind, strength: n, text: say(v, n), grows: kind !== 'dive', add: (m) => add(m, v) };
+  return { name, kind, strength: n, text: say(v, n), add: (m) => add(m, v) };
 }
 
-const blank = () => ({ steer: [0, 0, 0], buttons: [], dive: false, magnet: false, chances: 1, shields: 0, crashCoins: 0,
-  nimble: 0, tiny: 0, calm: 0, pull: 0, fetch: 0, treasure: 0, finish: 0, regrow: Infinity, smash: 0, birds: 0, block: 0, after: 0, sleepy: 0, rocket: 0,
+const blank = () => ({ steer: [0, 0, 0], buttons: [], magnet: false, chances: 1, shields: 0, crashCoins: 0,
+  nimble: 0, tiny: 0, calm: 0, pull: 0, fetch: 0, treasure: 0, finish: 0, regrow: Infinity, smash: 0, birds: 0, block: 0, rescue: 0, after: 0, sleepy: 0, rocket: 0,
   longer: { turbo: 0, star: 0, magnet: 0 }, aim: 0, catch: 0, hunter: 0 });
 
 // Adds up the powers of some jets and some creatures ([creature, level] pairs).
@@ -58,7 +58,7 @@ export function mix(jets, creatures) {
   for (const j of jets) {
     m.steer = m.steer.map((v, i) => Math.max(v, j.steer[i]));
     if (j.button) m.buttons.push(j.button);
-    m.dive ||= !!j.dive; m.magnet ||= !!j.magnet;
+    m.magnet ||= !!j.magnet;
     m.chances += (j.chances || 1) - 1; m.shields += j.shields || 0;
     if (j.id === 'wood') m.crashCoins = 5;
   }
