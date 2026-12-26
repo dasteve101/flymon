@@ -8,7 +8,7 @@ export const JETS = [
   { id: 'air', name: 'Air Jet', price: 500, color: '#2fe6b4', steer: [20.2, 17.6, 24],
     power: 'Steers exactly where you want, with no drifting.' },
   { id: 'wood', name: 'Wooden Jet', price: 1000, color: '#c9803c', steer: [15, 12.3, 10], button: 'roll',
-    power: 'Barrel roll with Q, and steer while you roll. Get 5 coins when you crash out.' },
+    power: 'Zip roll: hold A or D and press Q to roll and shoot sideways. Get 5 coins when you crash out.' },
   { id: 'water', name: 'Water Jet', price: 5000, color: '#1f8bff', steer: [15, 12.3, 10], dive: true, chances: 2,
     power: 'Flies in and out of the water, and has 2 chances.' },
   { id: 'fire', name: 'Fire Jet', price: 10000, color: '#ff7a12', steer: [16.2, 13.7, 12], button: 'double',
@@ -43,7 +43,7 @@ const DESERT = { prop: 'desert', ground: '#e2a45c', water: '#2f9fb0', wall: '#b5
 const ISLAND = { prop: 'island', ground: '#f4dfa4', water: '#19b5d8', wall: '#6d7f8f', trim: '#ff8f7a' };
 
 export const LEVELS = [
-  { ...JUNGLE, name: 'Jungle', sun: [0.5, 0.8, 0.3], sunColor: '#fff3da', cloud: ['#ffffff', 0.5], speed: 0.7, space: 38, rocks: 10, extra: 1, rival: 3, light: 1, bird: '#ff5a4f',
+  { ...JUNGLE, name: 'Jungle', sun: [0.5, 0.8, 0.3], sunColor: '#fff3da', cloud: ['#ffffff', 0.5], speed: 0.7, space: 40, rocks: 9, extra: 1, rival: 3, light: 1, bird: '#ff5a4f',
     sky: ['#2f74c8', '#c3dfe4'], fog: '#c4efd6' },
   { ...DESERT, name: 'Desert', sun: [-0.6, 0.7, 0.25], sunColor: '#fff0cf', cloud: ['#fff6e6', 0.36], speed: 0.76, space: 34, rocks: 13, extra: 2, rival: 10, light: 1, bird: '#3b2430',
     sky: ['#3f86cc', '#f0dcb8'], fog: '#ffe3b0' },

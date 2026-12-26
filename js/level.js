@@ -93,7 +93,7 @@ export function buildLevel(index) {
     points.push({ d, x, y });
     if (quiet(d)) continue;
 
-    const room = 3 - index * 0.1;
+    const room = index ? 3 - index * 0.1 : 3.2;
     const options = ['pillars', 'pillars', 'floaters', 'gate'];
     if (y > 7.5) options.push('low', 'low', 'low');
     if (y < 9.5) options.push('high', 'high', 'high');
@@ -246,7 +246,7 @@ export function buildLevel(index) {
   })).sort((a, b) => a.d - b.d);
 
   const birds = [];
-  const flock = index < 2 ? 8 + index * 4 : 14 + index * 5;
+  const flock = index < 2 ? 7 + index * 5 : 14 + index * 5;
   for (let i = 0; i < flock; i++) {
     birds.push({
       d: speed * 6 + (i + rng()) * (length - speed * 10) / flock,

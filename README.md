@@ -25,14 +25,14 @@ You fly one jet at a time. Choose it in the hangar before you take off.
 |---|---|---|
 | Night | Free | None |
 | Air | 500 | Very accurate steering |
-| Wooden | 1,000 | Barrel rolls you can steer, and 5 coins when you crash out |
+| Wooden | 1,000 | Zip roll that shoots you sideways, and 5 coins when you crash out |
 | Water | 5,000 | Goes under water, 2 chances |
 | Fire | 10,000 | Makes a second jet, 5 times |
 | Ice | 20,000 | Stays still in the air |
 | Magic | 30,000 | Goes under water, coins fly to it |
 | Dragon | 50,000 | Triple shield |
 
-Creatures come from the Creature Store, and each one you own is an extra life. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. The rider's jacket matches your jet. Catching creatures while you fly earns 10 coins each, and 1,000 for catching every kind in a level.
+Creatures come from the Creature Store, and each one you own is an extra life. They all fly along with you. When you crash you jump onto the next one, until they have all crashed. They all come back for the next flight. The rider's jacket matches your jet. Catching creatures while you fly earns 10 coins each, and 1,000 for catching every kind in a level.
 
 Creatures have four forms. They evolve at levels 25, 50 and 75.
 

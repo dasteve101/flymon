@@ -20,7 +20,7 @@ export const game = {
 
 let scene, camera;
 let course, theme, root, jetModel, twinModel, jet, partnerModel, rival, portal, coinMesh, orbTemplate, shadow, bubbles, tintMat;
-let friends = [], person = null;
+let friends = [], flock = [], person = null;
 let bits;
 let live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
 let next = {};
@@ -73,7 +73,7 @@ function clearRun() {
   for (const b of live.boxes) drop(b.model);
   live = { boxes: [], creatures: [], birds: [], powers: [], balls: [], shots: [], bolts: [] };
   next = { boxes: 0, creatures: 0, birds: 0, powers: 0, coins: 0 };
-  rival = null; person = null; partnerModel = null; portal = null; friends = [];
+  rival = null; person = null; partnerModel = null; portal = null; friends = []; flock = [];
 }
 
 function setup(index) {
@@ -94,7 +94,7 @@ function setup(index) {
     roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
     riding: false, hp: 0, team: team(), rider: null, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
   };
-  if (p.team.length) showCreature(p.team[0]);
+
 }
 
 // Pretend friends. They fly behind you in the same jet as yours, going where you went, and nothing hurts them.
@@ -129,7 +129,7 @@ function drawFriends(dt) {
 export function usePower() {
   if (game.mode !== 'fly' || p.riding) return;
   if (jet.button === 'roll' && p.rollWait <= 0) {
-    p.roll = 0.75; p.rollWait = 0.9; p.rollDir = p.vx > 0 ? -1 : 1;
+    p.roll = 0.75; p.rollWait = 0.9; p.zip = Math.sign(input.x); p.rollDir = (p.zip || Math.sign(p.vx)) > 0 ? -1 : 1;
     play('throw');
   }
   if (jet.button === 'double') {
@@ -139,27 +139,51 @@ export function usePower() {
   }
 }
 
-// The creature flying next to you, or the one you are riding.
-function showCreature(id) {
-  if (partnerModel) root.remove(partnerModel);
-  partnerModel = M.makeCreature(CREATURES[id], formOf(save.owned[id]));
-  partnerModel.position.set(p.x, p.y, -p.d);
-  root.add(partnerModel);
-  p.rider = id;
+// All your creatures fly with you as a flock, in the order you will ride them.
+function makeFlock() {
+  return p.team.map((id, i) => {
+    const model = M.makeCreature(CREATURES[id], formOf(save.owned[id]));
+    // only the first few get shadows and reflections, so a big flock still runs smoothly
+    if (i > 5) model.traverse((o) => { o.castShadow = false; o.layers.set(1); });
+    root.add(model);
+    return { id, model, x: p.x + (i % 2 ? 5 : -5), y: p.y + 2, seed: i * 1.7 };
+  });
 }
+function drawFlock(dt) {
+  const n = flock.length, size = n > 24 ? 0.34 : n > 10 ? 0.44 : 0.58, gap = size * 3.2, wide = n > 24 ? 5 : 4;
+  const mid = p.lane ? sideCreek(p.lane, p.d) : 0, room = p.lane ? 9 : 17;
+  flock.forEach((f, i) => { // two groups, one on each side, so you can always see ahead
+    const side = i % 2 ? 1 : -1, k = i >> 1, col = k % wide, row = Math.floor(k / wide);
+    const x = clamp(p.x + side * (3.3 + col * gap), mid - room, mid + room), y = Math.max(p.y + 1.1 + row * gap * 0.85 + (col % 2) * 0.35, 1.6 - (p.y < 0 ? 9 : 0));
+    const ease = 1 - Math.exp(-dt * (6 - Math.min(3, k * 0.25))), old = f.x;
+    f.x += (x - f.x) * ease;
+    f.y += (y + Math.sin(time * 2.6 + f.seed) * 0.22 - f.y) * ease;
+    f.model.position.set(f.x, f.y, -p.d - 2.6 + col * 0.9 + row * 0.5);
+    f.model.rotation.set(p.tilt * 0.6, 0, clamp((old - f.x) * 3, -0.6, 0.6));
+    f.model.scale.setScalar(size);
+    M.flap(f.model, time + f.seed, 9);
+  });
+}
+const attacker = () => (p.riding ? p.rider : p.team[0] ?? null); // the creature that fights the enemy plane
 
 export function showMenu(index) {
   setup(index);
+  if (p.team.length) {
+    const id = p.team[0];
+    partnerModel = M.makeCreature(CREATURES[id], formOf(save.owned[id]));
+    root.add(partnerModel);
+  }
   game.mode = 'menu';
   engineSound(0);
 }
-export function refreshMenu() { if (game.mode === 'menu') setup(save.level); }
+export function refreshMenu() { if (game.mode === 'menu') showMenu(save.level); }
 
 export function startLevel(index) {
   setup(index);
   save.level = index; store();
   course.shortcuts.forEach((s) => root.add(makeSigns(s)));
   friends = makeFriends();
+  flock = makeFlock();
   portal = makePortal();
   root.add(portal);
   input.x = input.y = 0; input.hover = false;
@@ -300,7 +324,10 @@ function crash() {
   // Every creature is one more life. They only crash, and they are all back for the next flight.
   if (p.team.length) {
     const id = p.team.shift(), lvl = save.owned[id];
-    showCreature(id);
+    if (partnerModel) root.remove(partnerModel);
+    partnerModel = flock.shift().model; // the next one swoops in to carry you
+    partnerModel.traverse((o) => { o.castShadow = o.isMesh; o.layers.set(0); });
+    p.rider = id;
     person = M.makePerson(jet.color);
     [person.userData.seat, person.position.z] = partnerModel.userData.seat;
     partnerModel.add(person);
@@ -412,6 +439,7 @@ function fly(dt) {
   p.vx += (ix * sx * quick - p.vx) * grip;
   p.vy += (iy * sy * quick - p.vy) * grip;
   const floor = jet.dive && !p.riding ? BOUNDS.dive : BOUNDS.yMin;
+  const zip = p.roll > 0 ? p.zip * 24 * (p.roll / 0.75) : 0; // the Wooden Jet's roll shoots it sideways
   const oldY = p.y;
   // Take a shortcut by being on its side of the creek when it opens.
   if (!p.lane) {
@@ -420,8 +448,8 @@ function fly(dt) {
   } else if (p.d >= p.lane.to) p.lane = null;
   if (p.lane) {
     const c = sideCreek(p.lane, p.d);
-    p.x = clamp(p.x + p.vx * dt + c - sideCreek(p.lane, before), c - SIDE_HALF, c + SIDE_HALF);
-  } else p.x = clamp(p.x + p.vx * dt, -BOUNDS.x, BOUNDS.x);
+    p.x = clamp(p.x + (p.vx + zip) * dt + c - sideCreek(p.lane, before), c - SIDE_HALF, c + SIDE_HALF);
+  } else p.x = clamp(p.x + (p.vx + zip) * dt, -BOUNDS.x, BOUNDS.x);
   p.y = clamp(p.y + p.vy * dt, floor, BOUNDS.yMax);
   if ((oldY > 0) !== (p.y > 0)) burst(p.x, 0.2, p.d, '#ffffff', 24, 11, 0.3);
   if (!p.lane && Math.abs(p.x) >= BOUNDS.x) p.vx = 0;
@@ -539,12 +567,12 @@ function updateRival(dt) {
     r.y = r.hp <= 0 ? r.y - dt * 14 : at.y + 1 + Math.sin(r.t * 1.7) * 0.6;
     if (r.hp <= 0) { r.model.rotation.z += dt * 9; if (Math.random() < 0.5) burst(r.x, r.y, p.d + r.rel, '#ff8a1f', 2, 5); }
     if (leave && (r.rel > 200 || r.y < -4)) { root.remove(r.model, r.buddy); rival = { done: true }; return cleanShots(dt); }
-    const mine = p.rider === null ? 0 : save.owned[p.rider];
+    const mine = attacker() === null ? 0 : save.owned[attacker()], from = p.riding ? partnerModel : flock[0]?.model;
     if (!leave && r.rel < 60 && (r.wait -= dt) <= 0) {
       if (mine) {
         r.wait = 2.6;
         const m = new THREE.Mesh(boltGeo, M.glowMat(jet.color, 2.6)); m.scale.set(0.3, 0.3, 0.9);
-        root.add(m); live.bolts.push({ model: m, t: 0, x: partnerModel.position.x, y: partnerModel.position.y });
+        root.add(m); live.bolts.push({ model: m, t: 0, x: from.position.x, y: from.position.y });
         play('zap');
         // Its creature only fights back if it is stronger than yours.
         if (r.level > mine) {
@@ -564,7 +592,7 @@ function cleanShots(dt) {
     if (b.t < 1) return true;
     root.remove(b.model);
     if (rival.hp > 0) {
-      rival.hp -= formOf(save.owned[p.rider]) + 1;
+      rival.hp -= formOf(save.owned[attacker()]) + 1;
       burst(rival.x, rival.y, p.d + rival.rel, jet.color, 16, 10);
       if (rival.hp <= 0) {
         const n = p.star > 0 ? 100 : 50;
@@ -608,19 +636,13 @@ export function draw(dt) {
     jetModel.visible = !p.riding && (!blink || p.roll > 0);
     twinModel.visible = p.twin && !p.riding;
     if (p.twin) { twinModel.position.set(p.x + (p.x > 0 ? -3.4 : 3.4), p.y + 0.5 + Math.sin(time * 4) * 0.15, z + 1.4); twinModel.rotation.copy(jetModel.rotation); twinModel.scale.setScalar(0.8); }
-    if (partnerModel) {
+    if (p.riding) {
       const m = partnerModel;
-      if (p.riding) { m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05); m.visible = !blink; if (person) M.movePerson(person, time, clamp(p.vx / 14, -1, 1), clamp(p.vy / 12, -1, 1)); }
-      else {
-        const side = p.x > 4 ? -1 : p.x < -4 ? 1 : (p.side || 1); p.side = side;
-        const k = 1 - Math.exp(-dt * 5);
-        m.position.x += (p.x + side * 3 - m.position.x) * k;
-        m.position.y += (p.y + 1.5 + Math.sin(time * 3) * 0.2 - m.position.y) * k;
-        m.position.z = z - 3; m.scale.setScalar(0.6); m.rotation.set(p.tilt * 0.6, 0, p.bank * 0.7);
-      }
+      m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05); m.visible = !blink;
+      M.movePerson(person, time, clamp(p.vx / 14, -1, 1), clamp(p.vy / 12, -1, 1));
     }
+    drawFlock(dt);
   }
-  if (!menu) drawFriends(dt);
   if (partnerModel) M.flap(partnerModel, time, 9);
   M.runJet(jetModel, time, dt, p.turbo > 0, p.hovering);
   if (p.twin) M.runJet(twinModel, time, dt, p.turbo > 0, false);
