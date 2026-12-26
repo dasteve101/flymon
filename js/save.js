@@ -1,7 +1,7 @@
 // Progress is kept in this browser only.
 import { CREATURES, FEED_COST, wildLevel } from './creatures.js';
 const KEY = 'flymon-v1';
-const fresh = () => ({ coins: 0, jets: ['night'], jet: 'night', owned: {}, caught: [], partner: null,
+const fresh = () => ({ coins: 0, jets: ['night'], jet: 'night', paid: {}, owned: {}, caught: [], partner: null,
   mix: { jets: [], creatures: [] }, bonus: [], unlocked: 1, level: 0, finished: false, muted: false,
   best: {}, friends: 0, names: ['', '', ''] });
 
@@ -16,12 +16,20 @@ export function resetSave() {
   Object.assign(save, fresh(), { muted, friends, names });
   store();
 }
+export function buyJet(jet) {
+  save.coins -= jet.price;
+  save.jets.push(jet.id);
+  save.paid[jet.id] = jet.price;
+}
+// What you paid for a jet. Jets bought before the game wrote this down cost the older price.
+export const jetValue = (jet) => save.paid[jet.id] ?? jet.was ?? jet.price;
 // Selling a jet gives back everything you paid. The free jet stays, so you always have one to fly.
 export function sellJet(jet) {
   if (!jet.price || !save.jets.includes(jet.id)) return false;
   save.jets = save.jets.filter((id) => id !== jet.id);
   save.mix.jets = save.mix.jets.filter((id) => id !== jet.id);
-  save.coins += jet.price;
+  save.coins += jetValue(jet);
+  delete save.paid[jet.id];
   if (save.jet === jet.id) save.jet = 'night';
   store();
   return true;

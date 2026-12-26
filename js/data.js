@@ -3,6 +3,7 @@
 // steer is [sideways speed, up and down speed, how quickly it answers].
 // button is the special power: roll, hover or double.
 // all: this jet has the powers of every jet.
+// was: an older price, so people who paid it get it back when they sell.
 export const JETS = [
   { id: 'night', name: 'Night Jet', price: 0, color: '#3a4fd0', steer: [13, 10.4, 7],
     power: 'An old, rusty jet with no powers. Everybody starts here.' },
@@ -10,10 +11,10 @@ export const JETS = [
     power: 'Steers exactly where you want, with no drifting.' },
   { id: 'wood', name: 'Wooden Jet', price: 1000, color: '#c9803c', steer: [15, 12.3, 10], button: 'roll',
     power: 'Zip roll: hold A or D and press Q to roll and shoot sideways. Get 5 coins when you crash out.' },
+  { id: 'fire', name: 'Fire Jet', price: 3000, was: 10000, color: '#ff7a12', steer: [16.2, 13.7, 12], button: 'double',
+    power: 'Click Double to make a second jet. If one crashes, the other keeps going. Works 5 times.' },
   { id: 'water', name: 'Water Jet', price: 5000, color: '#1f8bff', steer: [15, 12.3, 10], dive: true, chances: 2,
     power: 'Flies in and out of the water, and has 2 chances.' },
-  { id: 'fire', name: 'Fire Jet', price: 10000, color: '#ff7a12', steer: [16.2, 13.7, 12], button: 'double',
-    power: 'Click Double to make a second jet. If one crashes, the other keeps going. Works 5 times.' },
   { id: 'ice', name: 'Ice Jet', price: 20000, color: '#b5ecff', steer: [15.6, 13, 12], button: 'hover',
     power: 'Hold E to stay still in the air, frozen like ice.' },
   { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], dive: true, magnet: true,

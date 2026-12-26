@@ -3,7 +3,7 @@ import { JETS, LEVELS, POWERS, LEVEL_BONUS, WILD_FROM } from './data.js';
 import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
-import { save, store, resetSave, buyCreature, sellJet, sellCreature, creatureValue } from './save.js';
+import { save, store, resetSave, buyCreature, buyJet, jetValue, sellJet, sellCreature, creatureValue } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { powerOf, mixed } from './powers.js';
@@ -71,12 +71,12 @@ function drawHangar() {
         disabled: on || (!owned && save.coins < j.price),
         textContent: on ? 'Flying this one' : owned ? 'Fly this jet' : save.coins < j.price ? `Needs ${nf.format(j.price)} coins` : `Buy for ${nf.format(j.price)}`,
         onclick: () => {
-          if (!owned) { save.coins -= j.price; save.jets.push(j.id); play('win'); } else play('click');
+          if (!owned) { buyJet(j); play('win'); } else play('click');
           save.jet = j.id; store(); drawHangar(); showCoins(); refreshMenu();
         },
       }));
     if (owned && j.price) card.append(el('button', {
-      className: 'act sell', textContent: `Sell for ${nf.format(j.price)}`,
+      className: 'act sell', textContent: `Sell for ${nf.format(jetValue(j))}`,
       onclick: () => { if (sellJet(j)) { play('coin'); drawHangar(); showCoins(); refreshMenu(); } },
     }));
     card.style.setProperty('--jet', j.color);

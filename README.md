@@ -26,8 +26,8 @@ You fly one jet at a time. Choose it in the hangar before you take off. You can 
 | Night | Free | None |
 | Air | 500 | Very accurate steering |
 | Wooden | 1,000 | Zip roll that shoots you sideways, and 5 coins when you crash out |
+| Fire | 3,000 | Makes a second jet, 5 times |
 | Water | 5,000 | Goes under water, 2 chances |
-| Fire | 10,000 | Makes a second jet, 5 times |
 | Ice | 20,000 | Stays still in the air |
 | Magic | 30,000 | Goes under water, coins fly to it |
 | Dragon | 50,000 | Every other jet's power, and a triple shield |
