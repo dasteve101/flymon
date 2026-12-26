@@ -78,9 +78,9 @@ function clearRun() {
   rival = null; person = null; partnerModel = null; portal = null; friends = []; flock = [];
 }
 
-function setup(index) {
+function setup(index, below = false) {
   clearRun();
-  course = buildLevel(index);
+  course = buildLevel(index, below);
   theme = LEVELS[index];
   setWorld(theme, course);
   jet = JETS.find((j) => j.id === save.jet) || JETS[0];
@@ -95,10 +95,10 @@ function setup(index) {
   const mods = mix(picked.jets, pairs);
   p = {
     mods, pairs, jetCrashCoins: mods.crashCoins, left: { smash: 0, birds: 0, block: 0, rescue: 0 }, luck: 0, grow: 0, bonus: 0,
-    x: 0, y: 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
+    below, x: 0, y: below ? -4 : 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
     shields: 0, chances: mods.chances, doubles: mods.buttons.includes('double') ? DOUBLES : 0, twin: false,
     roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
-    riding: false, hp: 0, team: team(), rider: null, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
+    riding: false, hp: 0, team: save.julius ? team() : [], rider: null, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
   };
   gain(mods);
 }
@@ -152,7 +152,7 @@ export function usePower(kind = p.mods.buttons.find((b) => b !== 'hover')) {
   }
 }
 
-// All your creatures swim along under the water as a flock, in the order you will ride them.
+// With the Julius code, all your creatures swim along under the water as a flock, in the order you will ride them.
 // They can only save you down there.
 const under = () => p.y < 0;
 function makeFlock() {
@@ -181,12 +181,14 @@ function drawFlock(dt) {
     M.flap(f.model, time + f.seed, 9);
   });
 }
-const attacker = () => (p.riding ? p.rider : under() ? p.team[0] ?? null : null); // the creature that fights the enemy plane
+const attacker = () => (p.riding ? p.rider : under() ? p.team[0] ?? null : null);
+const jetZaps = () => attacker() === null && p.mods.hunter > 0; // or the jet does it, with a zapping power // the creature that fights the enemy plane
 
 export function showMenu(index) {
   setup(index);
-  if (p.team.length) {
-    const id = p.team[0];
+  const ids = team();
+  if (ids.length) {
+    const id = ids[0];
     partnerModel = M.makeCreature(CREATURES[id], formOf(save.owned[id]));
     root.add(partnerModel);
   }
@@ -195,8 +197,9 @@ export function showMenu(index) {
 }
 export function refreshMenu() { if (game.mode === 'menu') showMenu(save.level); }
 
-export function startLevel(index) {
-  setup(index);
+// below: stay under the water for the whole flight
+export function startLevel(index, below = false) {
+  setup(index, below);
   save.level = index; store();
   course.shortcuts.forEach((s) => root.add(makeSigns(s)));
   friends = makeFriends();
@@ -212,7 +215,8 @@ function makeSigns(s) {
   const g = new THREE.Group();
   for (const back of [1.7, 0.8]) {
     const sign = M.makeSign(s.side);
-    sign.position.set(s.side * 7.5, 12.5, -(s.from - course.speed * (back - 0.8)));
+    sign.position.set(s.side * 7.5, p.below ? -2.6 : 12.5, -(s.from - course.speed * (back - 0.8)));
+    if (p.below) sign.scale.multiplyScalar(0.5);
     g.add(sign);
   }
   return g;
@@ -357,6 +361,11 @@ function takeHit() {
     toast(`${creatureName(CREATURES[p.rider], save.owned[p.rider])} has ${p.hp === 1 ? 'one chance' : `${p.hp} chances`} left!`, 'bad');
     return true;
   }
+  if (!under() && !p.team.length && p.left.rescue > 0) {
+    p.left.rescue--; p.safe = 2.2;
+    toast('Rescued!', 'good');
+    return true;
+  }
   // Under the water every creature is one more life. They only crash, and they are all back for the next flight.
   if (p.team.length && (under() || p.left.rescue > 0)) {
     if (!under()) p.left.rescue--;
@@ -495,7 +504,7 @@ function fly(dt) {
     const c = sideCreek(p.lane, p.d);
     p.x = clamp(p.x + (p.vx + zip) * dt + c - sideCreek(p.lane, before), c - SIDE_HALF, c + SIDE_HALF);
   } else p.x = clamp(p.x + (p.vx + zip) * dt, -BOUNDS.x, BOUNDS.x);
-  p.y = clamp(p.y + p.vy * dt, floor, BOUNDS.yMax);
+  p.y = clamp(p.y + p.vy * dt, floor, p.below ? -1.4 : BOUNDS.yMax);
   if ((oldY > 0) !== (p.y > 0)) burst(p.x, 0.2, p.d, '#ffffff', 24, 11, 0.3);
   if (!p.lane && Math.abs(p.x) >= BOUNDS.x) p.vx = 0;
 
@@ -516,9 +525,9 @@ function fly(dt) {
   spawn('creatures', 170, (c) => { const m = M.makeCreature(CREATURES[c.id], 0); m.rotation.y = Math.PI; return m; });
   for (const c of live.creatures) {
     if (c.taken) c.d += p.speed * dt; else c.d += drift * 0.45 * dt;
-    const at = L.path(c.d);
+    const at = (p.below ? L.deep : L.path)(c.d);
     c.x = clamp(at.x + c.ox * 0.6 + Math.sin(time * 1.3 + c.phase), -12, 12);
-    c.y = clamp(at.y + c.oy * 0.5 + Math.sin(time * 2 + c.phase) * 0.5, 2.2, 15);
+    c.y = clamp(at.y + c.oy * 0.5 + Math.sin(time * 2 + c.phase) * 0.5, ...(p.below ? [-6.8, -1.6] : [2.2, 15]));
   }
   const aim = nearestCreature(), [near, far] = throwRange();
   p.inRange = !!aim && aim.dist >= near && aim.dist <= far;
@@ -615,7 +624,7 @@ function updateRival(dt) {
     r.y = r.hp <= 0 ? r.y - dt * 14 : at.y + 1 + Math.sin(r.t * 1.7) * 0.6;
     if (r.hp <= 0) { r.model.rotation.z += dt * 9; if (Math.random() < 0.5) burst(r.x, r.y, p.d + r.rel, '#ff8a1f', 2, 5); }
     if (leave && (r.rel > 200 || r.y < -4)) { root.remove(r.model, r.buddy); rival = { done: true }; return cleanShots(dt); }
-    const mine = attacker() === null ? 0 : save.owned[attacker()], from = p.riding ? partnerModel : flock[0]?.model;
+    const mine = jetZaps() ? Infinity : attacker() === null ? 0 : save.owned[attacker()], from = p.riding ? partnerModel : jetZaps() ? jetModel : flock[0]?.model;
     if (!leave && r.rel < 60 && (r.wait -= dt) <= 0) {
       if (mine) {
         r.wait = 2.6;

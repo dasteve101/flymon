@@ -55,8 +55,45 @@ function fly(index) {
   $('panel').hidden = true;
   $('hud').hidden = false;
   document.activeElement?.blur();
-  startLevel(index);
+  startLevel(index, save.under);
   $('hudLevel').textContent = `Level ${index + 1}: ${LEVELS[index].name}`;
+  game.mode = 'paused';
+  waiting = { index };
+  panel(`Level ${index + 1}`, ['Press Space to start'], [['Start', choose, ''], ['Home', goHome]]);
+}
+
+// ---- Before you fly: underwater or above water? ----
+let waiting = null; // the level that is about to start
+function choose() {
+  waiting.asked = true;
+  const say = el('input', { id: 'say', placeholder: 'Type it here', autocomplete: 'off', maxLength: 30, ariaLabel: 'Type underwater or above water' });
+  const note = el('p', { className: 'code', role: 'status' });
+  const tell = (off) => {
+    note.hidden = !save.julius && !off;
+    note.textContent = !save.julius ? 'The Julius code is off.' : Object.keys(save.owned).length ? 'The Julius code is on! All your creatures are under the water.' : 'The Julius code is on! Buy creatures in the Creature Store and they will be under the water.';
+  };
+  say.autocapitalize = 'off'; say.spellcheck = false;
+  say.oninput = () => {
+    const word = say.value.toLowerCase().replace(/[^a-z]/g, '');
+    if (word.endsWith('julius')) { save.julius = !save.julius; store(); say.value = ''; play(save.julius ? 'evolve' : 'click'); tell(true); }
+    else if (word === 'underwater') begin(true);
+    else if (word === 'abovewater') begin(false);
+  };
+  say.onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    const word = say.value.toLowerCase().trim();
+    if (word.startsWith('under')) begin(true); else if (word.startsWith('above')) begin(false); else say.value = '';
+  };
+  panel('Underwater or above water?', [say, note], [['Underwater', () => begin(true), 'blue'], ['Above water', () => begin(false), '']]);
+  tell();
+  if (!document.body.classList.contains('touching')) say.focus({ preventScroll: true }); // no pop-up keyboard on phones
+}
+function begin(under) {
+  const { index } = waiting;
+  waiting = null;
+  save.under = under;
+  startLevel(index, under);
+  resume();
   toast('Go!', 'good');
 }
 
@@ -97,10 +134,10 @@ function drawShop() {
       el('div', { className: 'tiles' }, ...here.map((c) => {
         const lvl = save.owned[c.id], owned = lvl !== undefined;
         return el('button', {
-          className: `tile${owned ? ' owned' : ''}${save.partner === c.id ? ' partner' : ''}`, pressed: chosen === c.id,
+          className: `tile${owned ? ' owned' : ''}${save.julius && save.partner === c.id ? ' partner' : ''}`, pressed: chosen === c.id,
           onclick: () => { play('click'); chosen = c.id; drawShop(); },
         }, el('img', { src: creaturePic(c, owned ? formOf(lvl) : 0), alt: '' }), creatureName(c, lvl ?? 0),
-        el('span', { className: 'sub', textContent: owned ? (save.partner === c.id ? `Level ${lvl}, goes first` : `Level ${lvl}`) : `${nf.format(c.price)} coins` }));
+        el('span', { className: 'sub', textContent: owned ? (save.julius && save.partner === c.id ? `Level ${lvl}, goes first` : `Level ${lvl}`) : `${nf.format(c.price)} coins` }));
       })),
     ];
   }));
@@ -112,7 +149,7 @@ function drawDetail() {
   const c = CREATURES[chosen], lvl = save.owned[c.id], owned = lvl !== undefined, form = owned ? formOf(lvl) : 0;
   const kids = [el('img', { src: creaturePic(c, form), alt: '' }), el('h3', { textContent: creatureName(c, lvl ?? 0) })];
   if (!owned) {
-    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}Every creature you own is one more life when you crash under the water.` }), el('p', { className: 'power-line secret', textContent: 'Its power is a surprise. Buy it to find out!' }));
+    kids.push(el('p', { textContent: `${c.level < WILD_FROM ? '' : `Flies in level ${c.level + 1}, ${LEVELS[c.level].name}. `}${save.julius ? 'Every creature you own is one more life when you crash under the water.' : 'Add it to your jet on the Combine screen to use its power.'}` }), el('p', { className: 'power-line secret', textContent: 'Its power is a surprise. Buy it to find out!' }));
     kids.push(el('button', {
       className: 'act gold', disabled: save.coins < c.price, textContent: `Buy for ${nf.format(c.price)} coins`,
       onclick: () => { save.coins -= c.price; buyCreature(c.id); store(); play('catch'); drawShop(); showCoins(); meet(c); },
@@ -120,7 +157,7 @@ function drawDetail() {
   } else {
     const bar = el('div', { className: 'bar' }, el('div'));
     bar.firstChild.style.width = `${lvl}%`;
-    kids.push(el('p', { textContent: `Level ${lvl} of ${MAX_LEVEL}. Survives ${crashesFor(lvl)} crash${form ? 'es' : ''}.` }), bar, powerLine(powerOf(c, lvl)));
+    kids.push(el('p', { textContent: `Level ${lvl} of ${MAX_LEVEL}.${save.julius ? ` Survives ${crashesFor(lvl)} crash${form ? 'es' : ''}.` : ''}` }), bar, powerLine(powerOf(c, lvl)));
     const feed = (n) => {
       const levels = Math.min(n, MAX_LEVEL - lvl), cost = levels * FEED_COST;
       return el('button', {
@@ -136,7 +173,7 @@ function drawDetail() {
       });
     };
     kids.push(lvl >= MAX_LEVEL ? feed(1) : el('div', { className: 'row' }, feed(1), feed(10)));
-    kids.push(el('button', {
+    if (save.julius) kids.push(el('button', {
       className: 'act quiet', disabled: save.partner === c.id, textContent: save.partner === c.id ? 'You ride this one first' : 'Ride this one first',
       onclick: () => { save.partner = c.id; store(); play('click'); drawShop(); },
     }));
@@ -156,7 +193,7 @@ const powerLine = (w) => el('p', { className: 'power-line' }, el('b', { textCont
 function meet(c) {
   const lvl = save.owned[c.id], w = powerOf(c, lvl);
   panel(`You got ${creatureName(c, lvl)}!`, [el('img', { className: 'meet', src: creaturePic(c, formOf(lvl)), alt: '' }), 'Its power is', powerLine(w),
-    `It works when you ride it. Combine it with your jet and it works all the time. It gets stronger each time it evolves.`],
+    `${save.julius ? 'It works when you ride it. Combine it with your jet and it works all the time.' : 'Click Combine on the home screen to add it to your jet.'} It gets stronger each time it evolves.`],
   [['Great!', () => { $('panel').hidden = true; }, '']]);
 }
 
@@ -191,7 +228,7 @@ function panel(title, lines, buttons) {
   $('panel').hidden = false;
   $('panelBox').querySelector('button').focus({ preventScroll: true });
 }
-const goHome = () => { game.mode = 'out'; go('home'); };
+const goHome = () => { waiting = null; game.mode = 'out'; go('home'); };
 const report = (r) => [
   el('p', { className: 'far', textContent: r.percent === 100 ? `You flew all the way through ${LEVELS[r.index].name}!` : `You got ${r.percent}% of the way through ${LEVELS[r.index].name}.` }),
   r.best ? el('p', { className: 'best', textContent: "That's your furthest yet!" }) : `Your furthest is ${save.best[r.index]}%.`,
@@ -283,6 +320,11 @@ function steer() {
 }
 addEventListener('keydown', (e) => {
   unlockSound();
+  if (waiting) {
+    if (e.code === 'Escape' && !e.repeat) goHome();
+    else if (e.code === 'Space' && !waiting.asked) { e.preventDefault(); if (!e.repeat) { play('click'); choose(); } }
+    return;
+  }
   if (game.mode !== 'fly') { if (game.mode === 'paused' && e.code === 'Escape' && !e.repeat) resume(); return; }
   if (KEYS[e.code]) { held.add(KEYS[e.code]); steer(); e.preventDefault(); }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) throwBall(); }

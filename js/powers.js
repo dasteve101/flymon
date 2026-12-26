@@ -9,7 +9,7 @@ const KINDS = {
   nimble: [[10, 15, 20, 25, 30], (v) => `You steer ${v}% faster.`, (m, v) => { m.nimble += v / 100; }],
   tiny: [[10, 15, 20, 25, 30], (v) => `You are ${v}% smaller, so you fit through gaps.`, (m, v) => { m.tiny += v / 100; }],
   calm: [[5, 8, 11, 14, 17], (v) => `The level goes ${v}% slower, so you have more time.`, (m, v) => { m.calm += v / 100; }],
-  rescue: [[1, 1, 2, 2, 3], (v) => `If you crash above the water, a creature still comes to save you. Works ${v === 1 ? 'once' : v === 2 ? 'twice' : `${v} times`}.`, (m, v) => { m.rescue += v; }],
+  rescue: [[1, 1, 2, 2, 3], (v) => `If you crash above the water, you get rescued. Works ${v === 1 ? 'once' : v === 2 ? 'twice' : `${v} times`}.`, (m, v) => { m.rescue += v; }],
   pull: [[5, 7, 9, 11, 13], (v, n) => `Coins near you fly to you. Pull strength ${n} of 5.`, (m, v) => { m.pull += v; }],
   fetch: [[5, 6, 7, 9, 11], (v, n) => `Power-ups near you fly to you. Pull strength ${n} of 5.`, (m, v) => { m.fetch += v; }],
   treasure: [[12, 10, 8, 6, 5], (v) => `One in every ${v} coins is worth 5.`, (m, v) => { m.treasure += 1 / v; }],
@@ -28,7 +28,7 @@ const KINDS = {
   magnet: [[5, 8, 11, 14, 17], (v) => `Magnets last ${v} seconds longer.`, (m, v) => { m.longer.magnet += v; }],
   aim: [[20, 40, 60, 80, 100], (v) => `Catching wild creatures is easier. The right distance is ${v}% bigger.`, (m, v) => { m.aim += v / 100; }],
   catch: [[5, 10, 15, 20, 25], (v) => `Get ${v} extra coins for every wild creature you catch.`, (m, v) => { m.catch += v; }],
-  hunter: [[1, 1, 2, 2, 3], (v) => `Your creatures zap the enemy plane harder, and beating it pays ${v * 50} extra coins.`, (m, v) => { m.hunter += v; }],
+  hunter: [[1, 1, 2, 2, 3], (v) => `Zaps the enemy plane, and beating it pays ${v * 50} extra coins.`, (m, v) => { m.hunter += v; }],
 };
 
 // One for each creature, in the same order as creatures.js.

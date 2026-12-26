@@ -44,7 +44,8 @@ function makeRng(seed) {
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function buildLevel(index) {
+// under: the whole flight is under the water, so the power-ups are down there too.
+export function buildLevel(index, under = false) {
   const L = LEVELS[index];
   const rng = makeRng(7919 * (index + 1));
   const rand = (a, b) => a + rng() * (b - a);
@@ -229,10 +230,10 @@ export function buildLevel(index) {
     let spot;
     for (let tries = 0; tries < 80; tries++) {
       const d = base + rand(-0.3, 0.3) * speed;
-      spot = { d, x: rand(-12, 12), y: rand(2.6, 15.5) };
-      const p = path(d);
+      spot = under ? { d, x: rand(-9, 9), y: rand(-6.4, -1.8) } : { d, x: rand(-12, 12), y: rand(2.6, 15.5) };
+      const p = (under ? deep : path)(d);
       const off = Math.hypot(spot.x - p.x, spot.y - p.y);
-      if (off > 3 && off < 10 && !blocked(d, spot.x, spot.y, 1.5)) break;
+      if (off > (under ? 2.4 : 3) && off < 10 && !blocked(d, spot.x, spot.y, 1.5)) break;
     }
     return { type, ...spot };
   }).sort((a, b) => a.d - b.d);

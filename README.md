@@ -32,13 +32,15 @@ You fly one jet at a time. Choose it in the hangar before you take off. You can 
 | Magic | 30,000 | Coins fly to it |
 | Dragon | 50,000 | Every other jet's power, and a triple shield |
 
-Creatures come from the Creature Store, and each one you own is an extra life under the water. They swim along down there. When you crash under the water you jump onto the next one, until they have all crashed. Above the water you only have one chance, unless you have a power that helps. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
+Before each flight, press Space and choose underwater or above water. Underwater means you stay down there the whole way. Above water means you start in the air, and you can dive whenever you like.
+
+Creatures come from the Creature Store. Combine them with your jet to use their powers. There is also a secret code, typed after you press Space. With it, all your creatures swim along under the water, and each one is an extra life down there. They all come back for the next flight. The rider's sleeves match your jet, and their shirt has six of the game's creatures on it. Levels 1, 2 and 3 have extra coins. Crashing never costs you anything. Catching wild creatures earns 10 coins each, and 1,000 for catching every kind in a level.
 
 Creatures have four forms. They evolve at levels 25, 50 and 75. You can sell a creature in the store and get back what you paid, plus every coin you spent on its levels.
 
 ## Powers and combining
 
-Every creature has a power. The game tells you what it is when you buy the creature. It works while you ride that creature, and it gets stronger each time it evolves.
+Every creature has a power. The game tells you what it is when you buy the creature. It works when you combine the creature with your jet, or while you ride it, and it gets stronger each time it evolves.
 
 Click Combine to add the powers of your other jets and your creatures to the jet you fly. Creature powers in the mix keep working after your jet crashes.
 

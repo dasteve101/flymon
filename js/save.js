@@ -3,7 +3,7 @@ import { JETS } from './data.js';
 import { CREATURES, FEED_COST, wildLevel } from './creatures.js';
 const KEY = 'flymon-v1';
 const fresh = () => ({ coins: 0, jets: ['night'], jet: 'night', paid: {}, owned: {}, caught: [], partner: null,
-  mix: { jets: [], creatures: [] }, bonus: [], unlocked: 1, level: 0, finished: false, muted: false,
+  mix: { jets: [], creatures: [] }, under: false, julius: false, bonus: [], unlocked: 1, level: 0, finished: false, muted: false,
   best: {}, friends: 0, names: ['', '', ''] });
 
 export const save = fresh();
