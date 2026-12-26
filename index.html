@@ -19,6 +19,7 @@
     <div id="shields" class="shields"></div>
     <div id="lives" class="rider" hidden></div>
     <div id="rider" class="rider" hidden></div>
+    <div id="riderPower" class="rider" hidden></div>
     <div id="team" class="rider"></div>
   </div>
   <div class="hud-mid">
@@ -34,7 +35,7 @@
     <i class="up two"></i><i class="up"></i><i class="down"></i><i class="down two"></i><i class="left two"></i><i class="left"></i><i class="right"></i><i class="right two"></i>
     <div id="knob"></div>
   </div>
-  <button id="powerBtn" class="power" hidden></button>
+  <div id="powers" class="powers"><button id="powerBtn" class="power" hidden></button><button class="power" hidden></button><button class="power" hidden></button></div>
   <div class="touch">
     <button id="throwTouch">Throw</button>
   </div>
@@ -55,6 +56,7 @@
     <div id="levels" class="levels" role="group" aria-label="Choose a level"></div>
     <nav>
       <button class="big" data-go="hangar">Hangar</button>
+      <button class="big" data-go="combine">Combine</button>
       <button class="big fly" id="flyBtn">Fly</button>
       <button class="big" data-go="shop">Creature Store</button>
     </nav>
@@ -69,7 +71,12 @@
 
 <section id="shop" class="screen page" hidden>
   <header><button class="back" data-go="home">Back</button><h2>Creature Store</h2><div class="coins"><i class="coin"></i><b data-coins></b></div></header>
-  <div class="shop"><div id="grid" class="grid"></div><aside id="detail"></aside></div>
+  <div class="shop"><div id="grid" class="grid"></div><aside id="detail" class="detail"></aside></div>
+</section>
+
+<section id="combine" class="screen page" hidden>
+  <header><button class="back" data-go="home">Back</button><h2>Combine</h2><div class="coins"><i class="coin"></i><b data-coins></b></div></header>
+  <div class="shop"><div id="mixGrid" class="grid"></div><aside id="mixList" class="detail"></aside></div>
 </section>
 
 <section id="panel" class="screen panel" hidden><div id="panelBox" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></div></section>

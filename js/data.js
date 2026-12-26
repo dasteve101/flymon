@@ -2,6 +2,7 @@
 
 // steer is [sideways speed, up and down speed, how quickly it answers].
 // button is the special power: roll, hover or double.
+// all: this jet has the powers of every jet.
 export const JETS = [
   { id: 'night', name: 'Night Jet', price: 0, color: '#3a4fd0', steer: [13, 10.4, 7],
     power: 'An old, rusty jet with no powers. Everybody starts here.' },
@@ -17,8 +18,8 @@ export const JETS = [
     power: 'Hold E to stay still in the air, frozen like ice.' },
   { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], dive: true, magnet: true,
     power: 'Flies in and out of the water, and coins always fly to it.' },
-  { id: 'dragon', name: 'Dragon Jet', price: 50000, color: '#ff2a2a', steer: [18.9, 16.2, 17], shields: 3,
-    power: 'The best jet of all. Starts with a triple shield.' },
+  { id: 'dragon', name: 'Dragon Jet', price: 50000, color: '#ff2a2a', steer: [18.9, 16.2, 17], shields: 3, all: true,
+    power: 'All the jets in one! It has every other jet\'s power, and starts with a triple shield.' },
 ];
 export const RIDE_STEER = [15.6, 13, 12]; // steering while riding a creature
 export const DOUBLES = 5;

@@ -1,9 +1,10 @@
 // The flying part: steering, obstacles, catching, power-ups and crashing.
 import * as THREE from '../vendor/three.min.js';
-import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, CATCH_COINS, WILD_FROM, RIDE_STEER, DOUBLES } from './data.js';
+import { JETS, POWERS, LEVELS, MAX_SHIELDS, LEVEL_BONUS, CATCH_COINS, WILD_FROM, DOUBLES } from './data.js';
 import { CREATURES, formOf, creatureName, crashesFor } from './creatures.js';
 import { buildLevel, birdOffset, catchRange, sideCreek, SIDE_HALF, BOUNDS } from './level.js';
 import { save, store, team } from './save.js';
+import { mix, mixed, powerOf } from './powers.js';
 import { play, engineSound } from './sound.js';
 import { initWorld, setWorld, moveWorld, render, watchSpeed, VIEW } from './world.js';
 import * as M from './models.js';
@@ -89,12 +90,23 @@ function setup(index) {
   root.add(jetModel, twinModel);
   tintMat.color.set(jet.color); tintMat.emissive.set(jet.color);
   orbTemplate = M.makeOrb(jet.color);
+  // Everything picked on the Combine screen. When the jet is gone you keep the mixed creature powers.
+  const picked = mixed(save), pairs = picked.creatures.map((id) => [CREATURES[id], save.owned[id]]);
+  const mods = mix(picked.jets, pairs);
   p = {
+    mods, pairs, jetCrashCoins: mods.crashCoins, left: { smash: 0, birds: 0, block: 0 }, luck: 0, grow: 0, bonus: 0,
     x: 0, y: 7, vx: 0, vy: 0, d: 0, speed: course.speed, bank: 0, tilt: 0,
-    shields: jet.shields || 0, chances: jet.chances || 1, doubles: jet.button === 'double' ? DOUBLES : 0, twin: false,
+    shields: 0, chances: mods.chances, doubles: mods.buttons.includes('double') ? DOUBLES : 0, twin: false,
     roll: 0, rollWait: 0, rollDir: 1, safe: 1.5, magnet: 0, star: 0, turbo: 0, fuel: 1, hovering: false,
     riding: false, hp: 0, team: team(), rider: null, ballWait: 0, coins: 0, caught: 0, lane: null, trail: [],
   };
+  gain(mods);
+}
+// Powers you get once, at the start or when you jump onto a creature.
+function gain(m) {
+  p.shields = Math.min(MAX_SHIELDS, p.shields + m.shields);
+  for (const k in p.left) p.left[k] += m[k];
+  p.turbo = Math.max(p.turbo, m.rocket);
 
 }
 
@@ -126,14 +138,14 @@ function drawFriends(dt) {
   });
 }
 
-// The special button: roll for the Wooden Jet, double for the Fire Jet. (Hovering is held down instead.)
-export function usePower() {
-  if (game.mode !== 'fly' || p.riding) return;
-  if (jet.button === 'roll' && p.rollWait <= 0) {
+// The special buttons: roll for the Wooden Jet, double for the Fire Jet. (Hovering is held down instead.)
+export function usePower(kind = p.mods.buttons.find((b) => b !== 'hover')) {
+  if (game.mode !== 'fly' || p.riding || !p.mods.buttons.includes(kind)) return;
+  if (kind === 'roll' && p.rollWait <= 0) {
     p.roll = 0.75; p.rollWait = 0.9; p.zip = Math.sign(input.x); p.rollDir = (p.zip || Math.sign(p.vx)) > 0 ? -1 : 1;
     play('throw');
   }
-  if (jet.button === 'double') {
+  if (kind === 'double') {
     if (p.twin) toast('You already have two jets', 'dull');
     else if (p.doubles <= 0) { toast('No doubles left', 'dull'); play('no'); }
     else { p.doubles--; p.twin = true; burst(p.x + 2, p.y, p.d, '#ff7a12', 26, 10); play('power'); toast('Two jets!', 'good'); }
@@ -238,6 +250,10 @@ function burst(x, y, d, col, n, power = 9, size = 0.35) {
 const toast = (text, tone) => game.on.toast?.(text, tone);
 
 // ---- Throwing ----
+function throwRange() { // how close and how far a throw works
+  const [near, far] = catchRange(course.speed), more = (far - near) * p.mods.aim / 2;
+  return [near - more, far + more];
+}
 function nearestCreature() {
   let best = null, dist = Infinity;
   if (p.lane) return null; // creatures stay on the main creek
@@ -254,7 +270,7 @@ export function throwBall() {
   if (course.index < WILD_FROM) { toast('Wild creatures are in levels 4, 5 and 6', 'dull'); p.ballWait = 0.3; return; }
   const target = nearestCreature();
   if (!target || target.dist > 150) { toast('No creature near', 'dull'); play('no'); p.ballWait = 0.3; return; }
-  const [near, far] = catchRange(course.speed);
+  const [near, far] = throwRange();
   const result = target.dist < near ? 'close' : target.dist > far ? 'far' : 'hit';
   p.ballWait = 0.45;
   play('throw');
@@ -278,7 +294,7 @@ function finishThrow(b) {
   play('catch');
   p.caught++;
   if (!save.caught.includes(c.id)) save.caught.push(c.id);
-  const n = p.star > 0 ? CATCH_COINS * 2 : CATCH_COINS;
+  const n = (CATCH_COINS + p.mods.catch) * (p.star > 0 ? 2 : 1);
   save.coins += n; p.coins += n;
   toast(`You caught ${kind.names[0]}! +${n} coins`, 'good');
   const here = CREATURES.filter((k) => k.level === course.index);
@@ -293,7 +309,21 @@ function finishThrow(b) {
 }
 
 // ---- Crashing ----
+// Some powers save you from one kind of thing, a few times each flight.
+function saved(kind, text) {
+  if (p.left[kind] <= 0 || p.safe > 0) return false;
+  p.left[kind]--;
+  p.safe = 0.7;
+  shake = Math.max(shake, 0.4);
+  play('shield'); toast(text, 'good');
+  return true;
+}
 function crash() {
+  const hit = takeHit();
+  if (hit && game.mode === 'fly') p.safe += p.mods.after;
+  return hit;
+}
+function takeHit() {
   if (p.safe > 0 || game.mode !== 'fly') return false;
   shake = 1;
   if (p.shields > 0) {
@@ -335,14 +365,18 @@ function crash() {
     [person.userData.seat, person.position.z] = partnerModel.userData.seat;
     partnerModel.add(person);
     p.riding = true;
-    p.hp = crashesFor(lvl);
     p.safe = 2.5;
+    // the creature you ride uses its own power, on top of the mixed ones
+    const own = p.pairs.some(([c]) => c.id === id) ? [] : [[CREATURES[id], lvl]], mine = mix([], own);
+    p.mods = mix([], [...p.pairs, ...own]);
+    p.hp = crashesFor(lvl) + mine.chances - 1;
+    gain(mine);
     p.y = Math.max(p.y, BOUNDS.yMin + 1);
     jetModel.visible = false;
     toast(`Jump! You're riding ${creatureName(CREATURES[id], lvl)}!`, 'good');
     return true;
   }
-  const change = jet.id === 'wood' ? 5 : 0; // crashing never costs anything
+  const change = p.jetCrashCoins; // crashing never costs anything
   save.coins += change;
   const percent = Math.min(99, Math.floor(p.d / course.length * 100)), best = furthest(percent);
   store();
@@ -375,11 +409,12 @@ function win() {
   const best = furthest(100);
   play('win');
   engineSound(0);
+  p.bonus = p.mods.finish; save.coins += p.bonus; p.coins += p.bonus;
   const last = course.index === LEVELS.length - 1;
   save.unlocked = Math.max(save.unlocked, Math.min(LEVELS.length, course.index + 2));
   if (last) save.finished = true;
   store();
-  setTimeout(() => game.on.won?.({ index: course.index, coins: p.coins, caught: p.caught, last, percent: 100, best }), 700);
+  setTimeout(() => game.on.won?.({ index: course.index, coins: p.coins, caught: p.caught, last, bonus: p.bonus, percent: 100, best }), 700);
 }
 
 function getPower(type) {
@@ -390,7 +425,7 @@ function getPower(type) {
     else toast('Shields are full', 'dull');
     return;
   }
-  p[type] = POWERS[type].seconds;
+  p[type] = POWERS[type].seconds + p.mods.longer[type];
   toast({ magnet: 'Magnet!', star: 'Double coins!', turbo: 'Turbo! Smash everything!' }[type], 'good');
 }
 
@@ -421,14 +456,18 @@ function fly(dt) {
   const L = course;
   for (const k of ['safe', 'magnet', 'star', 'turbo', 'ballWait']) p[k] = Math.max(0, p[k] - dt);
   p.roll = Math.max(0, p.roll - dt); p.rollWait = Math.max(0, p.rollWait - dt);
-  if (jet.magnet && !p.riding) p.magnet = Math.max(p.magnet, 0.001);
+  const m = p.mods;
+  if (m.magnet) p.magnet = Math.max(p.magnet, 0.001);
 
   // speed
-  const canHover = jet.button === 'hover' && !p.riding;
+  const canHover = m.buttons.includes('hover');
   if (canHover && input.hover && p.fuel > 0.02 && !(p.hoverLock && !p.hovering)) { p.hovering = true; p.fuel = Math.max(0, p.fuel - dt / 4); if (p.fuel <= 0.02) p.hoverLock = true; }
   else { p.hovering = false; p.fuel = Math.min(1, p.fuel + dt / 9); if (p.fuel > 0.25) p.hoverLock = false; }
   const wasTurbo = p.wasTurbo;
-  const want = p.hovering ? 0 : p.turbo > 0 ? L.speed * 2.8 : p.lane ? L.speed * 1.25 : L.speed;
+  const cruise = L.speed * (1 - m.calm);
+  const want = p.hovering ? 0 : p.turbo > 0 ? L.speed * 2.8 : p.lane ? cruise * 1.25 : cruise;
+  if (p.shields > 0) p.grow = 0;
+  else if ((p.grow += dt) >= m.regrow) { p.grow = 0; p.shields = 1; play('power'); toast('A new shield grew!', 'good'); }
   p.speed += (want - p.speed) * (1 - Math.exp(-dt * (p.hovering ? 9 : 5)));
   p.wasTurbo = p.turbo > 0;
   if (wasTurbo && !p.wasTurbo) p.safe = Math.max(p.safe, 1.2);
@@ -437,11 +476,11 @@ function fly(dt) {
 
   // steering
   const ix = input.x, iy = input.y;
-  const [sx, sy, answer] = p.riding ? RIDE_STEER : jet.steer;
-  const quick = 1 + L.index * 0.05, grip = 1 - Math.exp(-dt * answer);
+  const [sx, sy, answer] = m.steer, small = 1 - m.tiny;
+  const quick = (1 + L.index * 0.05) * (1 + m.nimble), grip = 1 - Math.exp(-dt * answer);
   p.vx += (ix * sx * quick - p.vx) * grip;
   p.vy += (iy * sy * quick - p.vy) * grip;
-  const floor = jet.dive && !p.riding ? BOUNDS.dive : BOUNDS.yMin;
+  const floor = m.dive ? BOUNDS.dive : BOUNDS.yMin;
   const zip = p.roll > 0 ? p.zip * 24 * (p.roll / 0.75) : 0; // the Wooden Jet's roll shoots it sideways
   const oldY = p.y;
   // Take a shortcut by being on its side of the creek when it opens.
@@ -463,8 +502,8 @@ function fly(dt) {
     if (b.kind === 'slider') b.x = b.baseX + Math.sin(time * b.rate + b.phase) * b.amp;
     if (b.broken || b.d + b.hd + 1.4 < before || b.d - b.hd - 1.6 > p.d) continue;
     const soft = b.kind === 'rock' ? 0.8 : b.kind === 'pillar' ? 0.94 : 1;
-    if (Math.abs(b.x - p.x) < b.hx * soft + 1.15 && Math.abs(b.y - p.y) < b.hy * soft + 0.45) {
-      if (p.turbo > 0) smash(b);
+    if (Math.abs(b.x - p.x) < b.hx * soft + 1.15 * small && Math.abs(b.y - p.y) < b.hy * soft + 0.45 * small) {
+      if (p.turbo > 0 || saved('smash', 'Smash power!')) smash(b);
       else if (crash()) { smash(b); if (game.mode !== 'fly') return; }
     }
   }
@@ -478,7 +517,7 @@ function fly(dt) {
     c.x = clamp(at.x + c.ox * 0.6 + Math.sin(time * 1.3 + c.phase), -12, 12);
     c.y = clamp(at.y + c.oy * 0.5 + Math.sin(time * 2 + c.phase) * 0.5, 2.2, 15);
   }
-  const aim = nearestCreature(), [near, far] = catchRange(L.speed);
+  const aim = nearestCreature(), [near, far] = throwRange();
   p.inRange = !!aim && aim.dist >= near && aim.dist <= far;
   for (const c of live.creatures) {
     const on = c.taken || (p.inRange && aim.c === c);
@@ -488,11 +527,11 @@ function fly(dt) {
   // birds fly half as fast as you
   spawn('birds', 200, () => { const m = M.makeBird(theme.bird); m.rotation.y = Math.PI; return m; });
   for (const b of live.birds) {
-    b.d += drift * 0.5 * dt; b.t += dt * 0.65;
+    b.d += drift * 0.5 * dt; b.t += dt * 0.65 * (1 - m.sleepy);
     const [ox, oy] = birdOffset(L.index, b.t);
     b.nx = b.x + ox; b.ny = Math.max(2, b.y + oy);
-    if (Math.abs(b.d - p.d) < 1.9 && Math.hypot(b.nx - p.x, b.ny - p.y) < 1.75) {
-      if (p.turbo > 0 || crash()) {
+    if (Math.abs(b.d - p.d) < 1.9 && Math.hypot(b.nx - p.x, b.ny - p.y) < 1.75 * small) {
+      if (p.turbo > 0 || saved('birds', 'It bounced off!') || crash()) {
         b.gone = true; burst(b.nx, b.ny, b.d, theme.bird, 14, 10);
         if (game.mode !== 'fly') return;
       }
@@ -502,6 +541,7 @@ function fly(dt) {
   // power-ups
   spawn('powers', 220, (o) => M.makePower(o.type, POWERS[o.type].color));
   for (const o of live.powers) {
+    if (m.fetch && o.d > p.d - 2 && o.d < p.d + 26 && Math.hypot(o.x - p.x, o.y - p.y) < m.fetch) { const k = 1 - Math.exp(-dt * 5); o.x += (p.x - o.x) * k; o.y += (p.y - o.y) * k; }
     if (!o.gone && Math.abs(o.d - p.d) < 2.2 + p.speed * dt && Math.hypot(o.x - p.x, o.y - p.y) < 2.6) { o.gone = true; getPower(o.type); }
   }
 
@@ -511,13 +551,14 @@ function fly(dt) {
     const c = L.coins[i];
     if (c.d > p.d + 75) break;
     if (c.taken) continue;
-    if (p.magnet > 0 && c.d > p.d - 2 && Math.abs(c.x - p.x) < 24) {
+    if (c.d > p.d - 2 && (p.magnet > 0 ? Math.abs(c.x - p.x) < 24 : m.pull && Math.hypot(c.d - p.d, c.x - p.x, c.y - p.y) < m.pull)) {
       const k = 1 - Math.exp(-dt * 6);
       c.x += (p.x - c.x) * k; c.y += (p.y - c.y) * k; c.d += (p.d + 1 - c.d) * k * 0.5;
     }
     if (c.d > before - 1.6 && c.d < p.d + 1.8 && Math.abs(c.x - p.x) < 2.1 && Math.abs(c.y - p.y) < 1.8) {
       c.taken = true;
-      const n = p.star > 0 ? 2 : 1;
+      let n = p.star > 0 ? 2 : 1;
+      if ((p.luck += m.treasure) >= 1) { p.luck--; n *= 5; burst(c.x, c.y, p.d + 2, '#ffffff', 8, 9, 0.25); }
       save.coins += n; p.coins += n;
       burst(c.x, c.y, p.d + 1, '#ffd52e', 3, 6, 0.2);
       play('coin');
@@ -596,10 +637,10 @@ function cleanShots(dt) {
     if (b.t < 1) return true;
     root.remove(b.model);
     if (rival.hp > 0) {
-      rival.hp -= formOf(save.owned[attacker()]) + 1;
+      rival.hp -= formOf(save.owned[attacker()]) + 1 + p.mods.hunter;
       burst(rival.x, rival.y, p.d + rival.rel, jet.color, 16, 10);
       if (rival.hp <= 0) {
-        const n = p.star > 0 ? 100 : 50;
+        const n = (50 + p.mods.hunter * 50) * (p.star > 0 ? 2 : 1);
         save.coins += n; p.coins += n;
         play('smash'); toast(`Enemy plane beaten! +${n} coins`, 'good');
       }
@@ -612,7 +653,7 @@ function cleanShots(dt) {
     const x = s.sx + (s.tx - s.sx) * k, y = s.sy + (s.ty - s.sy) * k;
     s.model.position.set(x, y, -(p.d + s.rel));
     s.model.rotation.x += dt * 8;
-    const hit = Math.abs(s.rel) < 1.4 && Math.hypot(x - p.x, y - p.y) < 1.7 && (p.turbo > 0 || crash());
+    const hit = Math.abs(s.rel) < 1.4 && Math.hypot(x - p.x, y - p.y) < 1.7 * (1 - p.mods.tiny) && (p.turbo > 0 || saved('block', 'Shot blocked!') || crash());
     if (hit || s.rel < -10) { root.remove(s.model); return false; }
     return true;
   });
@@ -634,15 +675,15 @@ export function draw(dt) {
     if (partnerModel) { partnerModel.position.set(-3.8, 7.3 - bob, z + 1.6); partnerModel.scale.setScalar(0.8); partnerModel.rotation.set(0, 0, 0); }
     p.d += dt * 16;
   } else if (game.mode === 'fly' || game.mode === 'won' || game.mode === 'paused') {
-    jetModel.position.set(p.x, p.y, z);
+    jetModel.position.set(p.x, p.y, z); jetModel.scale.setScalar(1 - p.mods.tiny);
     const spin = p.roll > 0 ? p.rollDir * (1 - p.roll / 0.75) * Math.PI * 2 : 0;
     jetModel.rotation.set(p.tilt, p.bank * 0.25, p.bank + spin);
     jetModel.visible = !p.riding && (!blink || p.roll > 0);
     twinModel.visible = p.twin && !p.riding;
-    if (p.twin) { twinModel.position.set(p.x + (p.x > 0 ? -3.4 : 3.4), p.y + 0.5 + Math.sin(time * 4) * 0.15, z + 1.4); twinModel.rotation.copy(jetModel.rotation); twinModel.scale.setScalar(0.8); }
+    if (p.twin) { twinModel.position.set(p.x + (p.x > 0 ? -3.4 : 3.4), p.y + 0.5 + Math.sin(time * 4) * 0.15, z + 1.4); twinModel.rotation.copy(jetModel.rotation); twinModel.scale.setScalar(0.8 * (1 - p.mods.tiny)); }
     if (p.riding) {
       const m = partnerModel;
-      m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05); m.visible = !blink;
+      m.position.set(p.x, p.y, z); m.rotation.set(p.tilt, 0, p.bank); m.scale.setScalar(1.05 * (1 - p.mods.tiny)); m.visible = !blink;
       M.movePerson(person, time, clamp(p.vx / 14, -1, 1), clamp(p.vy / 12, -1, 1));
     }
     drawFlock(dt);
@@ -716,5 +757,5 @@ export function draw(dt) {
 
 // What the screen needs to show.
 export function status() {
-  return { p, jet, course, levelCreatures: CREATURES.filter((c) => c.level === course.index), mode: game.mode, rival };
+  return { p, jet, course, riderPower: p.riding ? powerOf(CREATURES[p.rider], save.owned[p.rider]) : null, levelCreatures: CREATURES.filter((c) => c.level === course.index), mode: game.mode, rival };
 }

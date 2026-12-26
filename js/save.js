@@ -2,7 +2,7 @@
 import { CREATURES, wildLevel } from './creatures.js';
 const KEY = 'flymon-v1';
 const fresh = () => ({ coins: 0, jets: ['night'], jet: 'night', owned: {}, caught: [], partner: null,
-  bonus: [], unlocked: 1, level: 0, finished: false, muted: false,
+  mix: { jets: [], creatures: [] }, bonus: [], unlocked: 1, level: 0, finished: false, muted: false,
   best: {}, friends: 0, names: ['', '', ''] });
 
 export const save = fresh();
@@ -20,6 +20,7 @@ export function resetSave() {
 export function sellJet(jet) {
   if (!jet.price || !save.jets.includes(jet.id)) return false;
   save.jets = save.jets.filter((id) => id !== jet.id);
+  save.mix.jets = save.mix.jets.filter((id) => id !== jet.id);
   save.coins += jet.price;
   if (save.jet === jet.id) save.jet = 'night';
   store();
