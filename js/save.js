@@ -16,6 +16,15 @@ export function resetSave() {
   Object.assign(save, fresh(), { muted, friends, names });
   store();
 }
+// Selling a jet gives back everything you paid. The free jet stays, so you always have one to fly.
+export function sellJet(jet) {
+  if (!jet.price || !save.jets.includes(jet.id)) return false;
+  save.jets = save.jets.filter((id) => id !== jet.id);
+  save.coins += jet.price;
+  if (save.jet === jet.id) save.jet = 'night';
+  store();
+  return true;
+}
 // The store is the only place to get creatures.
 export function buyCreature(id) {
   save.owned[id] = wildLevel(CREATURES[id].level);

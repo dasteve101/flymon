@@ -55,6 +55,7 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 44px); }
 .act { padding: 11px 14px; background: var(--red); box-shadow: 0 5px 0 var(--red-dark); font-size: 18px; border-radius: 12px; }
 .act.gold { background: var(--gold); color: var(--ink); box-shadow: 0 5px 0 var(--gold-dark); }
 .act.quiet { background: var(--panel2); box-shadow: 0 5px 0 #17123f; }
+.act.sell { background: transparent; color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); margin-top: 12px; }
 .act:disabled { background: #3a3470; color: #b3abdf; box-shadow: none; cursor: not-allowed; filter: none; transform: none; }
 .shop { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr minmax(280px, 340px); gap: 20px; }
 .grid { overflow: auto; padding: 4px 8px 20px 4px; }

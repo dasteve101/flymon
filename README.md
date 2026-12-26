@@ -19,7 +19,7 @@ Each level has a main creek full of obstacles and two quieter paths. Follow the 
 
 ## Jets
 
-You fly one jet at a time. Choose it in the hangar before you take off.
+You fly one jet at a time. Choose it in the hangar before you take off. You can sell a jet there and get back every coin you paid for it.
 
 | Jet | Coins | Power |
 |---|---|---|

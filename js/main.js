@@ -3,7 +3,7 @@ import { JETS, LEVELS, POWERS, LEVEL_BONUS, WILD_FROM } from './data.js';
 import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
-import { save, store, resetSave, buyCreature } from './save.js';
+import { save, store, resetSave, buyCreature, sellJet } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { initGame, game, input, update, draw, status, startLevel, showMenu, refreshMenu, throwBall, usePower } from './game.js';
@@ -73,6 +73,10 @@ function drawHangar() {
           save.jet = j.id; store(); drawHangar(); showCoins(); refreshMenu();
         },
       }));
+    if (owned && j.price) card.append(el('button', {
+      className: 'act sell', textContent: `Sell for ${nf.format(j.price)}`,
+      onclick: () => { if (sellJet(j)) { play('coin'); drawHangar(); showCoins(); refreshMenu(); } },
+    }));
     card.style.setProperty('--jet', j.color);
     return card;
   }));
