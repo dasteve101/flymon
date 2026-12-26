@@ -129,8 +129,7 @@ function drawFriends(dt) {
 export function usePower() {
   if (game.mode !== 'fly' || p.riding) return;
   if (jet.button === 'roll' && p.rollWait <= 0) {
-    p.roll = 0.75; p.rollWait = 2.6; p.rollDir = p.vx > 0 ? -1 : 1;
-    p.safe = Math.max(p.safe, 0.75);
+    p.roll = 0.75; p.rollWait = 0.9; p.rollDir = p.vx > 0 ? -1 : 1;
     play('throw');
   }
   if (jet.button === 'double') {
@@ -396,7 +395,7 @@ function fly(dt) {
   if (canHover && input.hover && p.fuel > 0.02 && !(p.hoverLock && !p.hovering)) { p.hovering = true; p.fuel = Math.max(0, p.fuel - dt / 4); if (p.fuel <= 0.02) p.hoverLock = true; }
   else { p.hovering = false; p.fuel = Math.min(1, p.fuel + dt / 9); if (p.fuel > 0.25) p.hoverLock = false; }
   const wasTurbo = p.wasTurbo;
-  const want = p.hovering ? 0 : p.turbo > 0 ? L.speed * 2.1 : p.lane ? L.speed * 1.25 : L.speed;
+  const want = p.hovering ? 0 : p.turbo > 0 ? L.speed * 2.8 : p.lane ? L.speed * 1.25 : L.speed;
   p.speed += (want - p.speed) * (1 - Math.exp(-dt * (p.hovering ? 9 : 5)));
   p.wasTurbo = p.turbo > 0;
   if (wasTurbo && !p.wasTurbo) p.safe = Math.max(p.safe, 1.2);
@@ -455,7 +454,7 @@ function fly(dt) {
   // birds fly half as fast as you
   spawn('birds', 200, () => { const m = M.makeBird(theme.bird); m.rotation.y = Math.PI; return m; });
   for (const b of live.birds) {
-    b.d += drift * 0.5 * dt; b.t += dt;
+    b.d += drift * 0.5 * dt; b.t += dt * 0.65;
     const [ox, oy] = birdOffset(L.index, b.t);
     b.nx = b.x + ox; b.ny = Math.max(2, b.y + oy);
     if (Math.abs(b.d - p.d) < 1.9 && Math.hypot(b.nx - p.x, b.ny - p.y) < 1.75) {
@@ -573,7 +572,7 @@ function cleanShots(dt) {
     return false;
   });
   live.shots = live.shots.filter((s) => {
-    s.rel -= 24 * dt;
+    s.rel -= 16 * dt;
     const k = 1 - s.rel / s.from;
     const x = s.sx + (s.tx - s.sx) * k, y = s.sy + (s.ty - s.sy) * k;
     s.model.position.set(x, y, -(p.d + s.rel));

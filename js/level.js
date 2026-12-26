@@ -3,7 +3,7 @@
 import { LEVELS, POWERS } from './data.js';
 import { CREATURES } from './creatures.js';
 
-export const SECONDS = 75;
+export const SECONDS = 90;
 export const BOUNDS = { x: 13, yMin: 1.4, yMax: 16.5, dive: -7.5 };
 
 export const SIDE_X = 36;   // how far away the side creek is
@@ -69,21 +69,23 @@ export function buildLevel(index) {
 
   // Two paths in every level: side creeks that leave the main one and join it again.
   // Each is a sixth of the level long and has just five obstacles.
-  const ramp = speed * 1.3;
+  const ramp = 46;
   const shortcuts = [0.18, 0.58].map((at) => {
     const from = Math.round(length * (at + rng() * 0.06)), side = rng() < 0.5 ? -1 : 1;
     return { from, to: from + length / 6, ramp, side, line: [] };
   });
   const quiet = (d) => shortcuts.some((s) => (d > s.from - speed * 0.7 && d < s.from + ramp * 0.75)
-    || (d > s.to - ramp * 0.75 && d < s.to + speed * 0.9));
+    || (d > s.to - ramp * 0.75 && d < s.to + speed * 1.8));
+
+  const forkAt = (d) => shortcuts.some((s) => d > s.from - L.space * 1.3 && d < s.from + ramp * 0.3 + L.space * 1.3);
 
   let up = true;
   let last = '';
-  for (let d = speed * 4; d < length - speed * 2.5; d += speed * L.gap) {
+  for (let d = speed * 4; d < length - speed * 2.5; d += L.space) {
     const prev = points[points.length - 1];
-    const reachX = 11 * L.gap, reachY = 8.5 * L.gap;
+    const reachX = Math.min(13, 6.3 * L.space / speed), reachY = Math.min(9.5, 6 * L.space / speed);
     // Stay in the middle where a shortcut opens, so going in is always your own choice.
-    const fork = shortcuts.some((s) => d > s.from - speed * 1.7 && d < s.from + speed * 2);
+    const fork = forkAt(d);
     const wide = fork ? 4 : 10;
     const x = clamp(prev.x + rand(-reachX, reachX), -wide, wide);
     const y = clamp(up ? prev.y + rand(0.55, 1) * reachY : prev.y - rand(0.55, 1) * reachY, 3.6, 13.6);
@@ -120,7 +122,7 @@ export function buildLevel(index) {
       }
     }
     if (type === 'floaters') {
-      for (let i = 0; i < 15 + index * 2; i++) {
+      for (let i = 0; i < L.rocks; i++) {
         const r = rand(1.2, 2.3);
         const fx = rand(-14, 14), fy = rand(2.2, 17);
         if (Math.abs(fx - x) > r + room || Math.abs(fy - y) > r + room) {
@@ -133,7 +135,7 @@ export function buildLevel(index) {
       const near = x + side * (room + 2.6), far = side * 14;
       const amp = Math.abs(far - near) / 2;
       box(d, (near + far) / 2, 8, 2, 18, 1.6, 'slider',
-        { baseX: (near + far) / 2, amp, rate: 1.1 + index * 0.18, phase: rand(0, 6.28) });
+        { baseX: (near + far) / 2, amp, rate: 0.75 + index * 0.12, phase: rand(0, 6.28) });
       if (Math.abs(-side * 14 - x) > room + 2.5) span(d, -side * 14 - 1.6, -side * 14 + 1.6, -10, 25, 1.6, 'pillar');
     }
   }
@@ -162,7 +164,7 @@ export function buildLevel(index) {
   for (let i = 1; i < points.length - 2; i++) {
     const mid = (points[i].d + points[i + 1].d) / 2;
     if (quiet(mid)) continue;
-    for (let k = 0; k < 3 + (index >> 1); k++) {
+    for (let k = 0; k < L.extra; k++) {
       const r = rand(1, 1.9), d = mid + rand(-3, 3), x = rand(-14, 14), y = rand(2.5, 16.5);
       const clear = [-1, -0.5, 0, 0.5, 1].every((q) => {
         const at = path(d + q * (r + 3));
@@ -180,7 +182,7 @@ export function buildLevel(index) {
     const solid = boxes.filter((b) => b.y - b.hy < -1.5 && Math.abs(b.d - pt.d) < b.hd + 7);
     let best = 0, room = -99;
     for (const x of shuffle([-9, -7.5, -6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6, 7.5, 9])) {
-      if (Math.abs(x - prev.x) > 11 * L.gap) continue;
+      if (Math.abs(x - prev.x) > 6.3 * L.space / speed || (forkAt(pt.d) && Math.abs(x) > 4.5)) continue;
       const free = Math.min(3.4, ...solid.map((b) => Math.abs(b.x - x) - b.hx - (b.amp || 0)));
       if (free > room + 0.01) { room = free; best = x; }
     }
@@ -202,7 +204,7 @@ export function buildLevel(index) {
 
   // Coins: trails along every safe route, with gaps in them.
   const coins = [];
-  const step = length / 440;
+  const step = 4.6;
   for (let d = speed * 2, i = 0; d < length - speed; d += step, i++) {
     if (i % 13 < 9) coins.push({ d, ...path(d) });
     if (i % 15 < 9 && d > speed * 4) coins.push({ d, ...deep(d) });
@@ -244,7 +246,7 @@ export function buildLevel(index) {
   })).sort((a, b) => a.d - b.d);
 
   const birds = [];
-  const flock = 14 + index * 5;
+  const flock = index < 2 ? 8 + index * 4 : 14 + index * 5;
   for (let i = 0; i < flock; i++) {
     birds.push({
       d: speed * 6 + (i + rng()) * (length - speed * 10) / flock,
