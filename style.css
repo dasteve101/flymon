@@ -151,7 +151,15 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 44px); }
 @media (max-width: 760px) { .switches { order: 3; } #home .switches { padding: 6px 10px; font-size: 15px; } .switch button { padding: 5px 10px; font-size: 15px; } }
 @media (max-width: 540px) { #home .switches { flex-basis: 100%; } nav { flex-wrap: wrap; } .big.fly { flex-basis: 100%; order: -1; } }
 @media (max-height: 560px) { .meet { width: 84px; height: 84px; } .detail > img { width: 96px; } #mixList > img { width: 110px; } .touching .powers { right: 138px; bottom: 26px; max-width: calc(100vw - 350px); } .touching .hud-left { gap: 5px; } .touching .rider { font-size: 14px; padding: 3px 10px; } .keys p, .touching .keys p:last-child { display: none; } #panelBox { padding: 16px 24px; } #panelBox h2 { font-size: 32px; } #panelBox p { margin: 5px 0; } #panelBox .stack { flex-direction: row; margin-top: 12px; } #panelBox .stack > * { flex: 1; font-size: 18px; padding: 10px; } .home-low { gap: 8px; } h1 { font-size: 44px; } .big { padding: 10px; } .big.fly { font-size: 32px; padding: 8px; } }
-/* all four buttons at once (the Dragon Jet) */
-@media (max-width: 1320px) { .powers:has(.power:nth-child(4):not([hidden])) { gap: 10px; } .powers:has(.power:nth-child(4):not([hidden])) .power { min-width: 0; padding: 12px; font-size: 19px; gap: 8px; white-space: nowrap; } }
-@media (max-width: 540px) { .touching .powers:has(.power:nth-child(4):not([hidden])) .power { padding: 7px 12px; font-size: 17px; min-width: 92px; } }
+/* lots of buttons at once (the Magic Jet and the Dragon Jet) */
+.powers:has(.power:nth-child(4):not([hidden])) { gap: 12px 10px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 460px); }
+.powers:has(.power:nth-child(4):not([hidden])) .power { min-width: 0; padding: 10px 12px; font-size: 19px; gap: 8px; white-space: nowrap; box-shadow: 0 5px 0 var(--red-dark); }
+.powers:has(.power:nth-child(4):not([hidden])) .power:disabled { box-shadow: 0 5px 0 var(--ink); }
+.touching .powers:has(.power:nth-child(4):not([hidden])) { justify-content: flex-end; max-width: calc(100vw - 350px); }
+.touching .powers:has(.power:nth-child(4):not([hidden])) .power { font-size: 16px; padding: 10px; min-width: 92px; }
+@media (max-width: 540px) { .touching .powers:has(.power:nth-child(4):not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 6px; right: 10px; max-width: calc(100vw - 210px); } .touching .powers:has(.power:nth-child(4):not([hidden])) .power { padding: 9px 2px; font-size: 14px; min-width: 0; } }
+.touching .powers:has(.power:nth-child(4):not([hidden])) { row-gap: 9px; }
+@media (max-height: 560px) { .touching .powers:has(.power:nth-child(4):not([hidden])) .power { font-size: 14px; padding: 9px 4px; min-width: 82px; } }
+.spells { max-height: 52vh; overflow: auto; text-align: left; } #panelBox .spells .power-line { margin: 0 0 8px; font-size: 16px; } .spells kbd { margin-left: 10px; font-size: 16px; }
+.jet .magic { margin-top: 8px; }
 @media (prefers-reduced-motion: no-preference) { #toast { transition: opacity .15s; } }

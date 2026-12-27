@@ -2,6 +2,7 @@
 // No graphics here, so it can be tested on its own.
 import { JETS, MAX_SHIELDS, RIDE_STEER } from './data.js';
 import { formOf } from './creatures.js';
+import { MAGIC, magicButtons } from './magic.js';
 
 const s = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // Each kind of power: how big it is at strength 1 to 5, what it says, and what it adds to the mix.
@@ -58,7 +59,7 @@ export function mix(jets, creatures) {
   for (const j of jets) {
     m.steer = m.steer.map((v, i) => Math.max(v, j.steer[i]));
     if (j.button) m.buttons.push(j.button);
-    m.magnet ||= !!j.magnet;
+    if (j.magic) { m.buttons.push(...magicButtons); for (const w of MAGIC) w.add?.(m); }
     m.chances += (j.chances || 1) - 1; m.shields += j.shields || 0;
     if (j.id === 'wood') m.crashCoins = 5;
   }

@@ -7,7 +7,8 @@ import { save, store, resetSave, buyCreature, buyJet, goFirst, combineAll, jetVa
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { powerOf, mixed } from './powers.js';
-import { DIG_SECONDS, tunnelWay } from './tunnel.js';
+import { tunnelWay } from './tunnel.js';
+import { MAGIC, GHOST_SECONDS } from './magic.js';
 import { initGame, game, input, update, draw, status, startLevel, showMenu, refreshMenu, throwBall, usePower } from './game.js';
 
 const $ = (id) => document.getElementById(id);
@@ -125,6 +126,7 @@ function drawHangar() {
           goFirst(j, save.mix.jets.length > 0); drawHangar(); showCoins(); refreshMenu();
         },
       }));
+    if (j.magic || j.all) card.append(el('button', { className: 'act quiet magic', textContent: 'See the 25 powers', onclick: () => { play('click'); magicPanel(); } }));
     if (owned && j.price) card.append(el('button', {
       className: 'act sell', textContent: `Sell for ${nf.format(jetValue(j))}`,
       onclick: () => { if (sellJet(j)) { play('coin'); drawHangar(); showCoins(); refreshMenu(); } },
@@ -210,6 +212,12 @@ function meet(c) {
   [['Great!', () => { $('panel').hidden = true; }, '']]);
 }
 
+// The list of everything the Magic Jet can do.
+function magicPanel() {
+  panel('25 magic powers', [el('div', { className: 'spells' }, ...MAGIC.map((w, i) => el('p', { className: 'power-line' }, el('b', {}, `${i + 1}. ${w.name}`, ...(w.key ? [el('kbd', { textContent: w.key })] : [])), w.text)))],
+    [['Great!', () => { $('panel').hidden = true; }, '']]);
+}
+
 // ---- Combine ----
 function drawCombine() {
   const now = mixed(save), mine = JETS.filter((j) => save.jets.includes(j.id)), jets = mine.filter((j) => j.price && j.id !== save.jet), pets = CREATURES.filter((c) => c.id in save.owned);
@@ -291,7 +299,8 @@ game.on.toast = toast;
 // Which special buttons you have, and their keys. Double moves to F when Roll needs Q.
 function powerKeys() {
   const have = status().p.mods.buttons;
-  return ['roll', 'double', 'hover', 'tunnel'].filter((k) => have.includes(k)).map((k) => [k, k === 'tunnel' ? 'T' : k === 'hover' ? 'E' : k === 'double' && have.includes('roll') ? 'F' : 'Q']);
+  const magic = Object.fromEntries(MAGIC.filter((w) => w.key).map((w) => [w.button, w.key]));
+  return ['roll', 'double', 'hover', ...Object.keys(magic)].filter((k) => have.includes(k)).map((k) => [k, magic[k] || (k === 'hover' ? 'E' : k === 'double' && have.includes('roll') ? 'F' : 'Q')]);
 }
 const shown = {};
 function put(key, value, fn) { if (shown[key] !== value) { shown[key] = value; fn(value); } }
@@ -305,19 +314,19 @@ function drawHud() {
   put('team', p.team.length, (n) => { $('team').hidden = n === 0; $('team').textContent = `${n} creature${n === 1 ? '' : 's'} with you`; });
   put('lives', !p.riding && p.mods.chances > 1 ? p.chances : -1, (v) => { $('lives').hidden = v < 0; $('lives').textContent = v > 1 ? `${v} chances` : 'Last chance!'; });
   const keys = powerKeys();
-  put('power', `${keys}${p.doubles}${p.twin}${p.rollWait > 0}${p.digs}${!!p.tun?.wall}`, () => {
+  put('power', `${keys}${p.doubles}${p.twin}${p.rollWait > 0}${p.mine}${!!p.tun}${Object.values(p.uses)}${p.buildWait > 0}${p.ghost > 0}${p.turbo > 10}`, () => {
     keys.forEach(([kind, key], i) => {
       const b = $('powers').children[i];
       b.dataset.kind = kind; b.hidden = false;
-      b.replaceChildren(el('span', { textContent: { hover: 'Hover', roll: 'Roll', double: `Double (${p.doubles})`, tunnel: p.tun?.wall ? 'Go up' : 'Tunnel' }[kind] }), el('kbd', { textContent: key }));
-      b.disabled = kind === 'double' ? p.twin || p.doubles === 0 : kind === 'tunnel' ? !p.digs && !p.tun?.wall : kind === 'roll' && p.rollWait > 0;
+      b.replaceChildren(el('span', { textContent: { hover: 'Hover', roll: 'Roll', double: `Double (${p.doubles})`, tunnel: p.mine ? 'Go up' : 'Tunnel', build: 'Build', rush: `Turbo (${p.uses.rush})`, ghost: `Ghost (${p.uses.ghost})`, rain: `Coins (${p.uses.rain})` }[kind] }), el('kbd', { textContent: key }));
+      b.disabled = kind === 'double' ? p.twin || p.doubles === 0 : kind === 'tunnel' ? !!p.tun && !p.mine : kind === 'build' ? p.buildWait > 0 : kind in p.uses ? !p.uses[kind] || (kind === 'ghost' && p.ghost > 0) || (kind === 'rush' && p.turbo > 10) : kind === 'roll' && p.rollWait > 0;
     });
     [...$('powers').children].slice(keys.length).forEach((b) => { b.hidden = true; });
   });
   put('track', Math.round(p.d / course.length * 200) / 2, (v) => { $('track').style.width = `${Math.min(100, v)}%`; });
   put('caught', `${course.index}:${save.caught.length}`, () => { $('hudCaught').hidden = $('throwTouch').hidden = course.index < WILD_FROM; $('hudCaught').textContent = `Caught ${levelCreatures.filter((c) => save.caught.includes(c.id)).length} of ${levelCreatures.length}`; });
-  const bars = ['turbo', 'magnet', 'star'].filter((k) => p[k] > 0.01).map((k) => [k, POWERS[k].name, p[k] / POWERS[k].seconds, POWERS[k].color, Math.ceil(p[k])]);
-  if (p.tun?.wall) bars.push(['tunnel', 'Tunnel', p.digTime / DIG_SECONDS, '#b04dff', Math.ceil(p.digTime)]);
+  const bars = ['turbo', 'magnet', 'star'].filter((k) => p[k] > 0.01).map((k) => [k, POWERS[k].name, p[k] / (k === 'turbo' ? p.turboFull : POWERS[k].seconds), POWERS[k].color, Math.ceil(p[k])]);
+  if (p.ghost > 0) bars.push(['ghost', 'Ghost', p.ghost / GHOST_SECONDS, '#e6dcff', Math.ceil(p.ghost)]);
   if (p.mods.buttons.includes('hover')) bars.push(['hover', 'Hover', p.fuel, '#b5ecff', '']);
   put('bars', bars.map((b) => b[0]).join(), () => $('timers').replaceChildren(...bars.map((b) => { const d = el('div', {}, el('span'), el('i')); d.style.setProperty('--c', b[3]); return d; })));
   bars.forEach((b, i) => {

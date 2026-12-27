@@ -1,7 +1,7 @@
 // Jets, levels and power-ups. Prices, speeds and colours can be tuned here.
 
 // steer is [sideways speed, up and down speed, how quickly it answers].
-// button is the special power: roll, hover, double or tunnel.
+// button is the special power: roll, hover or double. The Magic Jet's powers are in magic.js.
 // all: this jet has the powers of every jet.
 // was: an older price, so people who paid it get the rest of their coins back.
 export const JETS = [
@@ -17,10 +17,10 @@ export const JETS = [
     power: 'Click Double to make a second jet. If one crashes, the other keeps going. Works 5 times.' },
   { id: 'ice', name: 'Ice Jet', price: 20000, color: '#b5ecff', steer: [15.6, 13, 12], button: 'hover',
     power: 'Hold E to stay still in the air, frozen like ice.' },
-  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], magnet: true, button: 'tunnel',
-    power: 'Coins always fly to it. Press T to dig a tunnel under the creek, once every level. Stay down for up to 30 seconds, then go up before the portal!' },
+  { id: 'magic', name: 'Magic Jet', price: 30000, color: '#b04dff', steer: [17.6, 15, 15], magic: true,
+    power: '25 magic powers! It digs tunnels, builds castles, turns into a ghost, and all the coins come to it.' },
   { id: 'dragon', name: 'Dragon Jet', price: 50000, color: '#ff2a2a', steer: [18.9, 16.2, 17], shields: 3, all: true,
-    power: 'All the jets in one! It has every other jet\'s power, and starts with a triple shield.' },
+    power: 'All the jets in one! It has every other jet\'s power, even the 25 magic ones, and starts with a triple shield.' },
 ];
 export const RIDE_STEER = [15.6, 13, 12]; // steering while riding a creature
 export const DOUBLES = 5;

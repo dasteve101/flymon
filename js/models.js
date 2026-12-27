@@ -661,3 +661,24 @@ export function makeCaveRock(b) {
   }
   return k.build();
 }
+
+// ---- Things the Magic Jet builds: a wall, a castle or a rainbow ----
+const brick = new THREE.BoxGeometry(1, 1, 1), cone = new THREE.ConeGeometry(1, 1, 16);
+let buildMat;
+const RAINBOW = ['#8f5bff', '#4d7dff', '#35d6ff', '#4be37a', '#ffe14d', '#ff9a3d', '#ff5a6e'];
+export function makeBuilding(kind, wide, high) {
+  buildMat ||= new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.8, depthWrite: false, roughness: 0.35, emissive: '#4a1fa0', emissiveIntensity: 0.25 });
+  const g = new THREE.Group(), cols = Math.round(wide / 2.6), w = wide / cols, rows = Math.round(high / 1.7), h = high / rows, list = [], c = new THREE.Color(), o = new THREE.Object3D();
+  for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
+    if (kind === 1 && r === rows - 1 && i % 2) continue; // gaps along the top of a castle
+    list.push([(i + 0.5) * w - wide / 2, (r + 0.5) * h - high / 2, kind === 2 ? RAINBOW[Math.floor(r / rows * 7)] : (i + r) % 2 ? '#b77bff' : '#8a4dff']);
+  }
+  const m = new THREE.InstancedMesh(brick, buildMat, list.length);
+  list.forEach(([x, y, col], i) => { o.position.set(x, y, 0); o.scale.set(w * 0.93, h * 0.9, 1.4); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(col)); });
+  m.frustumCulled = false;
+  g.add(m);
+  if (kind === 1) for (const s of [-1, 1]) { // pointed towers
+    const top = new THREE.Mesh(cone, glowMat('#ff6ad5', 1.1)); top.scale.set(wide * 0.09, high * 0.25, wide * 0.09); top.position.set(s * wide * 0.4, high * 0.62, 0); g.add(top);
+  }
+  return g;
+}

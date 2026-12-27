@@ -10,7 +10,7 @@ A 3D flying game for ages 7 and up. Fly your jet down the creek, dodge everythin
 |---|---|---|
 | Steer | W A S D or arrow keys | Pull the circle. Pull it to the edge to go double |
 | Throw the ball | Space | Throw button |
-| Special power | Roll: Q. Double: Q, or F if you also have Roll. Hover: hold E. Tunnel: T | The button above Throw |
+| Special power | Roll: Q. Double: Q, or F if you also have Roll. Hover: hold E. Magic: T, B, K, G and C | The button above Throw |
 | Pause | P or Esc | Pause button |
 
 Wild creatures only fly in levels 4, 5 and 6. You can't crash into them, only catch them. A creature turns the colour of your jet when it is exactly the right distance away. Throw then.
@@ -29,7 +29,7 @@ You fly one jet at a time. Choose it in the hangar before you take off. You can 
 | Wooden | 1,000 | Zip roll that shoots you sideways, and 5 coins when you crash out |
 | Fire | 3,000 | Makes a second jet, 5 times |
 | Ice | 20,000 | Stays still in the air |
-| Magic | 30,000 | Coins fly to it, and it digs tunnels |
+| Magic | 30,000 | 25 magic powers |
 | Dragon | 50,000 | Every other jet's power, and a triple shield |
 
 Before each flight, press Space and choose underwater or above water. Underwater means you stay down there the whole way. Above water means you start in the air, and you can dive whenever you like.
@@ -46,11 +46,19 @@ Click Combine to choose which jet goes first in the queue. That's the one you fl
 
 The world is a small model and the jets are toys. The fastest you can fly without turbo is 1 metre a second at that size.
 
-## Tunnels
+## Magic powers
 
-The Magic Jet and the Dragon Jet can dig one tunnel in each flight. Press T to go under the creek for up to 30 seconds. Hold W against the roof, or press T again, to come up. You have to come up before the portal, and the game warns you.
+The Magic Jet has 25 powers, and the Dragon Jet has them too. Click "See the 25 powers" in the Hangar for the whole list. Most of them work by themselves. These have a key, or a button on a phone:
 
-Tunnels stay there for your next flights, up to three in each level. Any jet can fly into one from under the water. More rocks fall in every flight.
+| Key | Power |
+|---|---|
+| T | Dig a tunnel under the creek, as often as you like. Press T again, or hold W against the roof, to come up |
+| B | Build a wall, a castle or a rainbow that only you can fly through |
+| K | Turbo for 30 seconds, twice in each level |
+| G | Be a ghost and fly through everything for 5 seconds, 3 times in each level |
+| C | Coin rain, twice in each level |
+
+You can stay in a tunnel as long as you want, because the portal is inside it. Tunnels stay there for your next flights, up to ten in each level. Any jet can fly into one from under the water. More rocks fall in every flight.
 
 ## Changing the game
 
@@ -60,6 +68,7 @@ There is nothing to build. Edit a file, push it, and the website updates.
 - `js/powers.js`: what every creature's power does
 - `js/data.js`: jets, prices, level speeds and colours, power-ups
 - `js/level.js`: obstacles, coins, paths and how the birds move
+- `js/magic.js`: the Magic Jet's 25 powers
 - `js/tunnel.js`: the shape of the tunnels and the rocks in them
 - `js/models.js`: what the jets, creatures and obstacles look like
 - `js/world.js`: the land, water, sky and light

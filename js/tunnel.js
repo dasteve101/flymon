@@ -1,8 +1,8 @@
 // The Magic Jet's tunnels: their shape, and what falls into them. No graphics here, so it can be tested on its own.
 // A tunnel is { from, to, x, age }. from and to are distances along the level. age is how many flights ago it was dug.
-// While it is still being dug it has wall: true, and it ends in solid rock just before the portal.
+// With wall: true it never comes up. It goes all the way to the end of the level, and the portal is inside it.
 export const RADIUS = 6.5, ROOM = 4.5, RAMP = 42, TOP = -3, DEEP = -20;
-export const DIG_SECONDS = 30, KEEP = 3; // how long you can stay down, and how many tunnels a level can have
+export const KEEP = 10; // how many tunnels a level can have
 const smooth = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
 
 // The middle of the tunnel at distance d.
@@ -11,7 +11,7 @@ export function middle(t, d) {
   const at = t.wall ? d : Math.min(d, t.to - 50), s = Math.max(0, at - t.from - RAMP);
   return { x: t.x + Math.sin(s / 46) * 4 * smooth(s / 70), y: TOP + (DEEP - TOP) * Math.min(down, up) };
 }
-export const wallAt = (level) => level.length - 120;
+export const PAST = 60; // how far a tunnel goes on behind the portal
 
 // Rocks in the tunnel. A new tunnel starts empty, and every flight after that there are more.
 const SPOTS = [ // where the rock is, how big, and where there is room to fly past
@@ -22,7 +22,7 @@ export function fillTunnel(t, speed) {
   let seed = Math.round(t.from * 13 + 7);
   const rnd = () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647; };
   const gap = Math.max(speed * 1.25, speed * (2.6 - t.age * 0.25)), rocks = [];
-  const start = t.from + RAMP + (t.age ? 26 : speed * 7), end = (t.wall ? t.to : t.to - RAMP) - 24;
+  const start = t.from + RAMP + (t.age ? 26 : speed * 7), end = t.wall ? t.to - PAST - 40 : t.to - RAMP - 24;
   let last = -1;
   for (let d = start; d < end; d += gap) {
     let k = Math.floor(rnd() * 4); if (k === last) k = (k + 1) % 4; last = k;

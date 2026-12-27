@@ -128,9 +128,13 @@ export function watchSpeed(ms) {
 // ---- Holes in the creek bed where tunnels go in and come out ----
 const caveFog = new THREE.Color('#1d1030');
 const mouths = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }; // distance, direction, x, 1 if used
+let holes = [];
 export function setMouths(tunnels) {
-  const all = tunnels.flatMap((t) => [[t.from, 1, t.x], ...(t.wall ? [] : [[t.to, -1, middle(t, t.to).x]])]);
-  mouths.value.forEach((v, i) => (all[i] ? v.set(...all[i], 1) : v.set(0, 0, 0, 0)));
+  holes = tunnels.flatMap((t) => [[t.from, 1, t.x], ...(t.wall ? [] : [[t.to, -1, middle(t, t.to).x]])]).sort((a, b) => a[0] - b[0]);
+}
+function nearHoles(d) { // there is only room for eight at a time
+  const near = holes.filter((h) => h[0] > d - 90);
+  mouths.value.forEach((v, i) => (near[i] ? v.set(...near[i], 1) : v.set(0, 0, 0, 0)));
 }
 const WHERE = ['#include <project_vertex>', '#include <project_vertex>\n spot = (modelMatrix * vec4(transformed, 1.)).xyz;'];
 function cutHoles(m) {
@@ -344,6 +348,7 @@ export function setWorld(level, newCourse) {
 
 export function moveWorld(d, time, focus) {
   const z = -d;
+  nearHoles(d);
   // land
   const first = Math.floor((d - 60) / LONG), last = Math.floor((d + VIEW) / LONG);
   for (const [k, c] of chunks) if (k < first || k > last) { scene.remove(c); c.userData.drop(); chunks.delete(k); }
