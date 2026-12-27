@@ -31,6 +31,18 @@ export function buyJet(jet) {
   save.jets.push(jet.id);
   save.paid[jet.id] = jet.price;
 }
+// Puts a jet first in the queue: the one you fly and see. The one that was first can stay in the mix, so you keep its power.
+export function goFirst(jet, keep) {
+  const old = save.jet;
+  if (keep && old !== jet.id && old !== 'night' && !save.mix.jets.includes(old)) save.mix.jets.push(old);
+  save.jet = jet.id;
+  store();
+}
+// Puts the powers of everything you own into the jet that goes first.
+export function combineAll() {
+  save.mix = { jets: JETS.filter((j) => j.price && save.jets.includes(j.id)).map((j) => j.id), creatures: Object.keys(save.owned).map(Number) };
+  store();
+}
 // What you paid for a jet.
 export const jetValue = (jet) => save.paid[jet.id] ?? jet.price;
 // Selling a jet gives back everything you paid. The free jet stays, so you always have one to fly.

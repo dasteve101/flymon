@@ -3,7 +3,7 @@ import { JETS, LEVELS, POWERS, LEVEL_BONUS, WILD_FROM } from './data.js';
 import { CREATURES, EVOLVE_AT, MAX_LEVEL, FEED_COST, formOf, creatureName, crashesFor } from './creatures.js';
 import { getQuality } from './world.js';
 import { lanePoint } from './level.js';
-import { save, store, resetSave, buyCreature, buyJet, jetValue, sellJet, sellCreature, creatureValue, givenBack } from './save.js';
+import { save, store, resetSave, buyCreature, buyJet, goFirst, combineAll, jetValue, sellJet, sellCreature, creatureValue, givenBack } from './save.js';
 import { play, unlockSound, engineSound } from './sound.js';
 import { creaturePic, jetPic } from './thumbs.js';
 import { powerOf, mixed } from './powers.js';
@@ -122,7 +122,7 @@ function drawHangar() {
         textContent: on ? 'Flying this one' : owned ? 'Fly this jet' : save.coins < j.price ? `Needs ${nf.format(j.price)} coins` : `Buy for ${nf.format(j.price)}`,
         onclick: () => {
           if (!owned) { buyJet(j); play('win'); } else play('click');
-          save.jet = j.id; store(); drawHangar(); showCoins(); refreshMenu();
+          goFirst(j, save.mix.jets.length > 0); drawHangar(); showCoins(); refreshMenu();
         },
       }));
     if (owned && j.price) card.append(el('button', {
@@ -212,23 +212,27 @@ function meet(c) {
 
 // ---- Combine ----
 function drawCombine() {
-  const now = mixed(save), jets = JETS.filter((j) => save.jets.includes(j.id) && (j.price || j.id === save.jet)), pets = CREATURES.filter((c) => c.id in save.owned);
+  const now = mixed(save), mine = JETS.filter((j) => save.jets.includes(j.id)), jets = mine.filter((j) => j.price && j.id !== save.jet), pets = CREATURES.filter((c) => c.id in save.owned);
   const flip = (list, id) => { play('click'); const at = list.indexOf(id); if (at < 0) list.push(id); else list.splice(at, 1); store(); drawCombine(); };
   const grid = $('mixGrid'), at = grid.scrollTop;
   const tile = (pic, name, sub, on, fixed, onclick) => el('button', { className: `tile owned${on ? ' mixed' : ''}`, pressed: on, disabled: fixed, onclick },
     el('img', { src: pic, alt: '' }), name, el('span', { className: 'sub', textContent: sub }));
   grid.replaceChildren(
-    el('h3', {}, 'Your jets', el('small', { textContent: jets.length > 1 ? 'Tap one to add its power' : 'Buy more jets in the Hangar to mix them' })),
-    el('div', { className: 'tiles' }, ...jets.map((j) => { const fly = j.id === save.jet, inside = !fly && !j.all && now.jets.some((k) => k.all), on = inside || now.jets.includes(j); return tile(jetPic(j), j.name, fly ? 'You fly this one' : inside ? 'In the Dragon Jet' : on ? 'In the mix' : 'Add', on, fly || inside, () => flip(save.mix.jets, j.id)); })),
+    el('h3', {}, 'First in the queue', el('small', { textContent: mine.length > 1 ? 'This is the one you fly and see. Tap another to put it first' : 'Buy more jets in the Hangar to change this' })),
+    el('div', { className: 'tiles first' }, ...mine.map((j) => { const first = j.id === save.jet; return tile(jetPic(j), j.name, first ? 'Goes first' : 'Put first', first, first, () => { goFirst(j, true); play('power'); refreshMenu(); drawCombine(); }); })),
+    ...(jets.length ? [el('h3', {}, 'Combine these jets with it', el('small', { textContent: 'Tap one to add its power' })),
+      el('div', { className: 'tiles' }, ...jets.map((j) => { const inside = !j.all && now.jets.some((k) => k.all), on = inside || now.jets.includes(j); return tile(jetPic(j), j.name, inside ? 'In the Dragon Jet' : on ? 'In the mix' : 'Add', on, inside, () => flip(save.mix.jets, j.id)); }))] : []),
     el('h3', {}, 'Your creatures', el('small', { textContent: pets.length ? 'Tap one to add its power' : 'Buy creatures in the Creature Store to mix them' })),
     el('div', { className: 'tiles' }, ...pets.map((c) => { const lvl = save.owned[c.id], on = now.creatures.includes(c.id); return tile(creaturePic(c, formOf(lvl)), creatureName(c, lvl), powerOf(c, lvl).name, on, false, () => flip(save.mix.creatures, c.id)); })));
   grid.scrollTop = at;
-  const mine = JETS.find((j) => j.id === save.jet), extra = now.jets.length - 1 + now.creatures.length;
+  const lead = mine.find((j) => j.id === save.jet), extra = now.jets.length - 1 + now.creatures.length;
+  const more = pets.some((c) => !now.creatures.includes(c.id)) || (!now.jets.some((j) => j.all) && jets.some((j) => !now.jets.includes(j))) || (!lead.all && jets.some((j) => j.all && !now.jets.includes(j)));
   $('mixList').replaceChildren(
-    el('img', { src: jetPic(mine), alt: '' }), el('h3', { textContent: extra ? `${mine.name} + ${extra}` : mine.name }),
+    el('img', { src: jetPic(lead), alt: '' }), el('h3', { textContent: extra ? `${lead.name} + ${extra}` : lead.name }),
     el('p', { textContent: extra ? 'You fly one jet with all these powers:' : 'Pick jets and creatures to add their powers to this jet.' }),
     el('div', { className: 'row' },
       el('button', { className: 'act', textContent: 'Fly', onclick: () => { play('click'); screen = 'home'; fly(save.level); } }),
+      ...(more ? [el('button', { className: 'act gold', textContent: 'Combine all', onclick: () => { combineAll(); play('evolve'); drawCombine(); } })] : []),
       ...(extra ? [el('button', { className: 'act quiet', textContent: 'Clear', onclick: () => { save.mix = { jets: [], creatures: [] }; store(); play('click'); drawCombine(); } })] : [])),
     ...now.jets.map((j) => powerLine({ name: j.name, text: j.power })),
     ...now.creatures.map((id) => powerLine(powerOf(CREATURES[id], save.owned[id]))));

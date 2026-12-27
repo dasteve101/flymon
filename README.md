@@ -42,7 +42,7 @@ Creatures have four forms. They evolve at levels 25, 50 and 75. You can sell a c
 
 Every creature has a power. The game tells you what it is when you buy the creature. It works when you combine the creature with your jet, or while you ride it, and it gets stronger each time it evolves.
 
-Click Combine to add the powers of your other jets and your creatures to the jet you fly. Creature powers in the mix keep working after your jet crashes.
+Click Combine to choose which jet goes first in the queue. That's the one you fly and see. Then add the powers of your other jets and your creatures to it, or click Combine all. Creature powers in the mix keep working after your jet crashes.
 
 The world is a small model and the jets are toys. The fastest you can fly without turbo is 1 metre a second at that size.
 
